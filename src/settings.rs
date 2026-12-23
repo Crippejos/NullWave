@@ -396,6 +396,8 @@ pub struct Settings {
     pub zoom: f32,
     /// The Winamp window is open.
     pub winamp_window: bool,
+    /// Open NullWave in the mini player each time.
+    pub start_in_mini_player: bool,
     /// Windows and X11: keep a taskbar button while the Winamp window is visible.
     pub winamp_show_taskbar: bool,
     /// Windows and Linux: draw Spotifast's own title bar and window buttons
@@ -558,6 +560,7 @@ impl Default for Settings {
             library_by_you: false,
             zoom: 1.0,
             winamp_window: false,
+            start_in_mini_player: true,
             winamp_show_taskbar: true,
             custom_titlebar: false,
             // The built-in classic skin, NullWave.

@@ -12,6 +12,9 @@ Spotifast or Spotify AB. Spotifast's own README follows below.
 
 - NullWave name, icon, gunmetal and orange colours
 - The NullWave skin is built in and is the default mini player
+- Opens in the mini player, whose playlist has a search bar (press J) for songs
+  in your music folder and on Spotify
+- Drop a folder on the mini player, or use ADD, to play your own MP3 and FLAC
 - Its own settings, cache and sign-in, so it can sit beside Spotifast
 - Spotifast's updater is off, so it can never replace NullWave
 

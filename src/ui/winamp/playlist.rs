@@ -25,6 +25,8 @@ struct Row {
     /// a title that reads right to left is placed by its own direction.
     title: String,
     duration_ms: u32,
+    /// A line of words between the songs, not a song.
+    heading: bool,
     current: bool,
     /// Where the song sits in the queue, when it is queued rather than on.
     queued: Option<usize>,
@@ -79,7 +81,12 @@ pub(super) fn show(app: &mut App, view: &mut View, now: Option<&NowPlaying>, foc
         app.actions.push(Action::ToggleWinampPlaylistShade);
     }
 
-    let (rows, queue_uris) = rows(app, now);
+    search_bar(app, view, height);
+    let (mut rows, queue_uris) = rows(app, now);
+    if app.winamp.finding {
+        rows = found_rows(app, now);
+        finder_keys(app, view, &rows);
+    }
     list(app, view, &rows, height);
     scrollbar(app, view, rows.len(), height);
     grip(app, view, height);
@@ -262,9 +269,9 @@ fn frame(view: &mut View, height: u32, focused: bool) {
 fn list_area(height: u32) -> Area {
     Area::new(
         layout::PLAYLIST_LEFT_WIDTH,
-        layout::PLAYLIST_TITLE_HEIGHT,
+        layout::PLAYLIST_TITLE_HEIGHT + SEARCH_HEIGHT,
         layout::WINDOW_WIDTH - layout::PLAYLIST_LEFT_WIDTH - layout::PLAYLIST_RIGHT_WIDTH,
-        height - layout::PLAYLIST_TITLE_HEIGHT - layout::PLAYLIST_BOTTOM_HEIGHT,
+        height - layout::PLAYLIST_TITLE_HEIGHT - layout::PLAYLIST_BOTTOM_HEIGHT - SEARCH_HEIGHT,
     )
 }
 
@@ -272,17 +279,349 @@ fn rows_visible(height: u32) -> usize {
     (list_area(height).height / layout::PLAYLIST_TRACK_HEIGHT) as usize
 }
 
+/// The search bar above the songs, in skin pixels.
+const SEARCH_HEIGHT: u32 = 15;
+/// The strip at the right of a found song that queues it.
+const ADD_WIDTH: u32 = 13;
+
+/// The search field at the top of the list. Clicking it turns the list to
+/// the folder's songs, and typing searches them and Spotify together.
+fn search_bar(app: &mut App, view: &mut View, height: u32) {
+    let locale = app.locale;
+    let unit = view.unit;
+    let rgb = |color: [u8; 3]| Color32::from_rgb(color[0], color[1], color[2]);
+    let normal = rgb(view.skin.playlist.normal);
+    let lit = rgb(view.skin.playlist.current);
+    let songs = list_area(height);
+    let bar = Area::new(
+        songs.x,
+        layout::PLAYLIST_TITLE_HEIGHT,
+        songs.width,
+        SEARCH_HEIGHT,
+    );
+    view.fill(
+        bar.x,
+        bar.y,
+        bar.width,
+        bar.height,
+        rgb(view.skin.playlist.normal_background),
+    );
+    let finding = app.winamp.finding;
+    view.fill(
+        bar.x,
+        bar.y + bar.height - 1,
+        bar.width,
+        1,
+        if finding {
+            lit
+        } else {
+            normal.gamma_multiply(0.35)
+        },
+    );
+    // A magnifying glass.
+    let painter = view.ui.painter().clone();
+    let glass = view.rect(Area::new(bar.x + 4, bar.y + 3, 6, 6));
+    let stroke = egui::Stroke::new(unit, if finding { lit } else { normal });
+    painter.circle_stroke(glass.center(), 2.5 * unit, stroke);
+    painter.line_segment(
+        [
+            glass.center() + egui::vec2(1.9, 1.9) * unit,
+            glass.center() + egui::vec2(4.6, 4.6) * unit,
+        ],
+        stroke,
+    );
+    let close = finding.then(|| {
+        let area = Area::new(bar.x + bar.width - 14, bar.y, 14, SEARCH_HEIGHT - 1);
+        let response = view
+            .interact(area, "finder-close", Sense::click())
+            .on_hover_text(gettext(locale, "Back to the queue").as_ref());
+        let middle = view.rect(area).center();
+        let color = if response.hovered() { lit } else { normal };
+        for side in [-1.0, 1.0] {
+            painter.line_segment(
+                [
+                    middle + egui::vec2(-2.5, -2.5 * side) * unit,
+                    middle + egui::vec2(2.5, 2.5 * side) * unit,
+                ],
+                egui::Stroke::new(unit, color),
+            );
+        }
+        response.clicked()
+    });
+
+    let id = egui::Id::unique("winamp-search");
+    let field = view.rect(Area::new(
+        bar.x + 14,
+        bar.y,
+        bar.width - 28,
+        SEARCH_HEIGHT - 1,
+    ));
+    let font = egui::FontId::proportional((6.5 * unit).clamp(9.0, 26.0));
+    let before = app.search.query.clone();
+    let hint = gettext(locale, "Search my folder and Spotify");
+    let response = view
+        .ui
+        .scope(|ui| {
+            ui.visuals_mut().text_cursor.stroke = egui::Stroke::new(unit, lit);
+            ui.visuals_mut().selection.bg_fill = rgb(view.skin.playlist.selected_background);
+            ui.put(
+                field,
+                egui::TextEdit::singleline(&mut app.search.query)
+                    .id(id)
+                    .frame(egui::Frame::NONE)
+                    .margin(egui::Margin::ZERO)
+                    .align(egui::Align2::LEFT_CENTER)
+                    .font(font.clone())
+                    .text_color(lit)
+                    .hint_text(
+                        egui::RichText::new(hint)
+                            .font(font)
+                            .color(normal.gamma_multiply(0.6)),
+                    )
+                    .desired_width(field.width()),
+            )
+        })
+        .inner;
+    if std::mem::take(&mut app.winamp.finder_focus) {
+        response.request_focus();
+    }
+    if response.gained_focus() && !app.winamp.finding {
+        app.winamp.finding = true;
+        app.winamp.reset_playlist_view();
+    }
+    if app.search.query != before {
+        if app.search.query.is_empty() {
+            app.actions.push(Action::EndSearchRun);
+        }
+        app.search.typed_at = Some(std::time::Instant::now());
+        app.winamp.reset_playlist_view();
+    }
+    if close == Some(true) {
+        response.surrender_focus();
+        app.close_finder();
+    }
+}
+
+/// Up and Down pick a found song, Enter plays it, Escape goes back.
+fn finder_keys(app: &mut App, view: &View, rows: &[Row]) {
+    let ctx = view.ui.ctx().clone();
+    let id = egui::Id::unique("winamp-search");
+    let (up, down, enter, escape) = ctx.input(|input| {
+        let pressed = |key| input.key_pressed(key);
+        (
+            pressed(egui::Key::ArrowUp),
+            pressed(egui::Key::ArrowDown),
+            pressed(egui::Key::Enter),
+            pressed(egui::Key::Escape),
+        )
+    });
+    if egui::Popup::is_any_open(&ctx) || ctx.input(|input| input.modifiers.any()) {
+        return;
+    }
+    if escape {
+        ctx.memory_mut(|memory| memory.surrender_focus(id));
+        app.close_finder();
+        return;
+    }
+    let songs: Vec<usize> = (0..rows.len())
+        .filter(|index| !rows[*index].heading)
+        .collect();
+    let picked = app.winamp.playlist_selection.iter().min().copied();
+    let place = picked.and_then(|row| songs.iter().position(|index| *index == row));
+    if (up || down) && !songs.is_empty() {
+        let next = match place {
+            None => 0,
+            Some(place) if down => (place + 1).min(songs.len() - 1),
+            Some(place) => place.saturating_sub(1),
+        };
+        app.winamp.playlist_selection.clear();
+        app.winamp.playlist_selection.insert(songs[next]);
+        let visible = rows_visible(
+            app.settings
+                .playlist_height
+                .max(layout::PLAYLIST_MIN_HEIGHT),
+        );
+        let first = app.winamp.playlist_scroll;
+        if songs[next] < first {
+            app.winamp.playlist_scroll = songs[next];
+        } else if songs[next] >= first + visible {
+            app.winamp.playlist_scroll = songs[next] + 1 - visible;
+        }
+    }
+    if enter {
+        if let Some(row) = place.or(Some(0)).and_then(|place| songs.get(place)) {
+            play_found(app, rows, *row);
+        } else if !app.search.query.trim().is_empty() {
+            // Enter before the results arrived: play the best match.
+            app.actions.push(Action::PlaySearch {
+                kind: "track".into(),
+                query: app.search.query.trim().to_string(),
+            });
+        }
+    }
+}
+
+/// A song of the folder starts the folder's listed songs from there. One
+/// from Spotify plays on its own, and Spotify follows it with its like.
+fn play_found(app: &mut App, rows: &[Row], index: usize) {
+    let row = &rows[index];
+    let local = |row: &&Row| !row.heading && row.uri.starts_with("spotify:local:");
+    if !local(&row) {
+        app.actions.push(Action::PlayUris {
+            uris: vec![row.uri.clone()],
+            index: 0,
+        });
+        return;
+    }
+    // Only this computer's own player reads the folder.
+    if app.settings.soloist_enabled {
+        app.toast(gettext(
+            app.locale,
+            "Folder songs need the built-in player. Turn off Soloist in Settings",
+        ));
+        return;
+    }
+    if matches!(app.target(), crate::app::Target::Remote(Some(_))) {
+        app.toast(gettext(
+            app.locale,
+            "Folder songs play on this computer. Choose it as the device first",
+        ));
+        return;
+    }
+    let uris = rows
+        .iter()
+        .filter(local)
+        .map(|row| row.uri.clone())
+        .collect();
+    let before = rows[..index].iter().filter(local).count();
+    app.actions.push(Action::PlayUris {
+        uris,
+        index: before as u32,
+    });
+}
+
+/// The folder's songs that match what is typed, then Spotify's.
+fn found_rows(app: &App, now: Option<&NowPlaying>) -> Vec<Row> {
+    let locale = app.locale;
+    let heading = |text: String| Row {
+        uri: String::new(),
+        title: text.clone(),
+        label: text,
+        duration_ms: 0,
+        heading: true,
+        current: false,
+        queued: None,
+        album_id: None,
+        artist_id: None,
+    };
+    let song = |number: usize, item: &PlayableItem| {
+        let (album_id, artist_id) = ids(item);
+        Row {
+            uri: item.uri().to_string(),
+            label: label(number, &item.subtitle(), item.name()),
+            title: item.name().to_string(),
+            duration_ms: item.duration_ms(),
+            heading: false,
+            current: now.is_some_and(|now| now.uri == item.uri()),
+            queued: None,
+            album_id,
+            artist_id,
+        }
+    };
+    let query = app.search.query.trim().to_lowercase();
+    let mut rows = Vec::new();
+    let found: Vec<&PlayableItem> = app
+        .folder_songs
+        .iter()
+        .filter(|item| {
+            let album = match item {
+                PlayableItem::Track(track) => {
+                    track.album.as_ref().map_or("", |album| album.name.as_str())
+                }
+                _ => "",
+            };
+            let text = format!("{} {} {album}", item.subtitle(), item.name()).to_lowercase();
+            query.split_whitespace().all(|word| text.contains(word))
+        })
+        .collect();
+    let has_folder = app.settings.local_files_folder().is_some();
+    if !found.is_empty() || (query.is_empty() && has_folder) {
+        let mut text = if app.local_files.is_none() {
+            gettext(locale, "Reading your music folder…").into_owned()
+        } else {
+            format!("{} ({})", gettext(locale, "My folder"), found.len())
+        };
+        if query.is_empty() && app.folder_unplayable > 0 {
+            text += &gettext(locale, ", {count} files can't play")
+                .replace("{count}", &app.folder_unplayable.to_string());
+        }
+        rows.push(heading(text));
+        rows.extend(
+            found
+                .iter()
+                .enumerate()
+                .map(|(index, item)| song(index + 1, item)),
+        );
+    } else if query.is_empty() {
+        rows.push(heading(
+            gettext(locale, "Type to search Spotify.").into_owned(),
+        ));
+        rows.push(heading(
+            gettext(locale, "Drop a music folder here to add your own songs.").into_owned(),
+        ));
+    }
+    if query.is_empty() {
+        return rows;
+    }
+    // Results of an older query wait out of sight while a new one is typed.
+    let settled = app.search.typed_at.is_none()
+        && app.search.committed.to_lowercase() == query
+        && !app.search.catalogue_pending;
+    let tracks = app
+        .search
+        .results
+        .get()
+        .filter(|_| settled)
+        .and_then(|results| results.tracks.as_ref());
+    match tracks {
+        Some(tracks) if !tracks.items.is_empty() => {
+            rows.push(heading("Spotify".into()));
+            rows.extend(
+                tracks
+                    .items
+                    .iter()
+                    .enumerate()
+                    .map(|(index, track)| song(index + 1, &PlayableItem::Track(track.clone()))),
+            );
+        }
+        _ if !settled => rows.push(heading(gettext(locale, "Searching Spotify…").into_owned())),
+        _ => rows.push(heading(match &app.search.error {
+            Some(error) => error.clone(),
+            None => gettext(locale, "Nothing found on Spotify.").into_owned(),
+        })),
+    }
+    rows
+}
+
+/// The album and artist pages of a song.
+fn ids(item: &PlayableItem) -> (Option<String>, Option<String>) {
+    match item {
+        PlayableItem::Track(track) => (
+            track
+                .album
+                .as_ref()
+                .map(|album| album.id.clone())
+                .filter(|id| !id.is_empty()),
+            track.artists.first().and_then(|artist| artist.id.clone()),
+        ),
+        _ => (None, None),
+    }
+}
+
 /// What is playing, then the queue, numbered the way Winamp numbered a
 /// playlist. The queue's URIs come along for playing from a row.
 fn rows(app: &App, now: Option<&NowPlaying>) -> (Vec<Row>, Vec<String>) {
     let queue = app.queue.get();
-    let ids = |item: &PlayableItem| match item {
-        PlayableItem::Track(track) => (
-            track.album.as_ref().map(|album| album.id.clone()),
-            track.artists.first().and_then(|artist| artist.id.clone()),
-        ),
-        _ => (None, None),
-    };
     let mut rows = Vec::new();
     // The queue arrives over the Web API and lags a double-click by a
     // round trip; what the player says is on right now wins, and a queued
@@ -294,9 +633,14 @@ fn rows(app: &App, now: Option<&NowPlaying>) -> (Vec<Row>, Vec<String>) {
         let (album_id, artist_id) = ids(item);
         rows.push(Row {
             uri: item.uri().to_string(),
-            label: label(1, &item.subtitle(), item.name()),
-            title: item.name().to_string(),
+            label: label(
+                1,
+                &item.subtitle(),
+                &app.song_title(item.uri(), item.name()),
+            ),
+            title: app.song_title(item.uri(), item.name()),
             duration_ms: item.duration_ms(),
+            heading: false,
             current: true,
             queued: None,
             album_id,
@@ -308,6 +652,7 @@ fn rows(app: &App, now: Option<&NowPlaying>) -> (Vec<Row>, Vec<String>) {
             label: label(1, &now.subtitle, &now.title),
             title: now.title.clone(),
             duration_ms: now.duration_ms,
+            heading: false,
             current: true,
             queued: None,
             album_id: now.album_id.clone(),
@@ -325,9 +670,14 @@ fn rows(app: &App, now: Option<&NowPlaying>) -> (Vec<Row>, Vec<String>) {
         let (album_id, artist_id) = ids(item);
         rows.push(Row {
             uri: item.uri().to_string(),
-            label: label(rows.len() + 1, &item.subtitle(), item.name()),
-            title: item.name().to_string(),
+            label: label(
+                rows.len() + 1,
+                &item.subtitle(),
+                &app.song_title(item.uri(), item.name()),
+            ),
+            title: app.song_title(item.uri(), item.name()),
             duration_ms: item.duration_ms(),
+            heading: false,
             current: false,
             queued: Some(index),
             album_id,
@@ -416,12 +766,72 @@ fn list(app: &mut App, view: &mut View, rows: &[Row], height: u32) {
     let painter = view.ui.painter().with_clip_rect(clip);
     let pad = 3;
     for (offset, row) in rows.iter().skip(scroll).take(visible).enumerate() {
+        if row.heading {
+            let line = Area::new(
+                area.x + pad,
+                area.y + offset as u32 * layout::PLAYLIST_TRACK_HEIGHT,
+                area.width - 2 * pad,
+                layout::PLAYLIST_TRACK_HEIGHT,
+            );
+            let words = app
+                .winamp
+                .playlist_text
+                .fitted(&row.label, line.width as f32);
+            let drawn = app.winamp.playlist_text.line(&ctx, &words);
+            let at = Area::new(
+                line.x,
+                line.y + (line.height.saturating_sub(drawn.height)) / 2,
+                drawn.width.min(line.width),
+                drawn.height,
+            );
+            painter.image(
+                drawn.texture.id(),
+                view.rect(at),
+                egui::Rect::from_min_max(
+                    egui::pos2(0.0, 0.0),
+                    egui::pos2(at.width as f32 / drawn.width.max(1) as f32, 1.0),
+                ),
+                rgb(style.normal).gamma_multiply(0.6),
+            );
+            continue;
+        }
         let line = Area::new(
             area.x,
             area.y + offset as u32 * layout::PLAYLIST_TRACK_HEIGHT,
-            area.width,
+            area.width - if app.winamp.finding { ADD_WIDTH } else { 0 },
             layout::PLAYLIST_TRACK_HEIGHT,
         );
+        if app.winamp.finding {
+            let area = Area::new(line.x + line.width, line.y, ADD_WIDTH, line.height);
+            let id = format!("finder-add-{}", scroll + offset);
+            let can_queue = app.can_queue(&row.uri);
+            let response = view
+                .interact(area, &id, Sense::click())
+                .on_hover_text(gettext(app.locale, "Add to queue").as_ref());
+            let added = app.winamp.finder_added.contains(&row.uri);
+            let middle = view.rect(area).center();
+            let color = match (can_queue, added || response.hovered()) {
+                (false, _) => rgb(style.normal).gamma_multiply(0.3),
+                (_, true) => rgb(style.current),
+                _ => rgb(style.normal),
+            };
+            let stroke = egui::Stroke::new(view.unit, color);
+            let at = |x: f32, y: f32| middle + egui::vec2(x, y) * view.unit;
+            if added {
+                painter.line_segment([at(-3.0, 0.0), at(-1.0, 2.5)], stroke);
+                painter.line_segment([at(-1.0, 2.5), at(3.0, -2.5)], stroke);
+            } else {
+                painter.line_segment([at(-3.0, 0.0), at(3.0, 0.0)], stroke);
+                painter.line_segment([at(0.0, -3.0), at(0.0, 3.0)], stroke);
+            }
+            if response.clicked() && can_queue {
+                app.winamp.finder_added.insert(row.uri.clone());
+                app.actions.push(Action::AddToQueue {
+                    uri: row.uri.clone(),
+                    label: row.title.clone(),
+                });
+            }
+        }
         let rect = view.rect(line);
         let response = view.ui.interact(
             rect,
@@ -443,6 +853,9 @@ fn list(app: &mut App, view: &mut View, rows: &[Row], height: u32) {
                 selection.clear();
                 selection.insert(index);
             }
+        }
+        if response.double_clicked() && app.winamp.finding {
+            play_found(app, rows, scroll + offset);
         }
         if response.double_clicked()
             && let Some(index) = row.queued
@@ -645,15 +1058,28 @@ fn menus(app: &mut App, view: &mut View, rows: &[Row], queue_uris: &[String], he
     }
 }
 
-/// Where a song comes from here: the big window's search or Liked Songs.
+/// Where a song comes from here: the search above the list, a folder on this
+/// computer, or Liked Songs.
 fn add_menu(app: &mut App, ui: &mut egui::Ui) {
     let locale = app.locale;
-    if ui
-        .button(gettext(locale, "Search Spotify").as_ref())
+    if ui.button(gettext(locale, "Search").as_ref()).clicked() {
+        app.open_finder();
+    }
+    if app.settings.local_files_folder().is_some() {
+        if ui.button(gettext(locale, "My folder").as_ref()).clicked() {
+            app.show_folder_songs();
+        }
+        if ui
+            .button(gettext(locale, "Change music folder").as_ref())
+            .clicked()
+        {
+            app.actions.push(Action::ChooseLocalFilesFolder);
+        }
+    } else if ui
+        .button(gettext(locale, "Add music folder").as_ref())
         .clicked()
     {
-        app.actions.push(Action::FocusSearch);
-        app.actions.push(Action::ToggleWinampWindow);
+        app.actions.push(Action::ChooseLocalFilesFolder);
     }
     if ui.button(gettext(locale, "Liked Songs").as_ref()).clicked() {
         app.actions.push(Action::Open(Page::LikedSongs));
@@ -703,6 +1129,9 @@ fn rem_menu(app: &mut App, ui: &mut egui::Ui, rows: &[Row]) {
 
 fn sel_menu(app: &mut App, ui: &mut egui::Ui, rows: &[Row]) {
     let locale = app.locale;
+    let songs: Vec<usize> = (0..rows.len())
+        .filter(|index| !rows[*index].heading)
+        .collect();
     // Translators: Selects every song in the list.
     let all = pgettext(locale, "selection", "All");
     // Translators: Clears the selection of songs in the list.
@@ -711,13 +1140,13 @@ fn sel_menu(app: &mut App, ui: &mut egui::Ui, rows: &[Row]) {
     let invert = pgettext(locale, "selection", "Invert");
     let selection = &mut app.winamp.playlist_selection;
     if ui.button(all.as_ref()).clicked() {
-        selection.extend(0..rows.len());
+        selection.extend(songs.iter().copied());
     }
     if ui.button(none.as_ref()).clicked() {
         selection.clear();
     }
     if ui.button(invert.as_ref()).clicked() {
-        for index in 0..rows.len() {
+        for index in songs {
             if !selection.remove(&index) {
                 selection.insert(index);
             }
@@ -839,9 +1268,86 @@ mod tests {
 
     #[test]
     fn the_list_holds_whole_rows_only() {
-        assert_eq!(rows_visible(116), 4);
-        assert_eq!(rows_visible(174), 8);
-        assert_eq!(list_area(174), Area::new(12, 20, 243, 116));
+        assert_eq!(rows_visible(116), 3);
+        assert_eq!(rows_visible(174), 7);
+        assert_eq!(list_area(174), Area::new(12, 35, 243, 101));
+    }
+
+    /// With nothing typed the list holds the folder; typing keeps its songs
+    /// that match and adds Spotify's, and a folder song starts the folder.
+    #[test]
+    fn search_finds_folder_songs_and_spotify_songs() {
+        let ctx = egui::Context::default();
+        let root = std::env::temp_dir().join(format!("nullwave-find-{}", std::process::id()));
+        let mut app = App::new(
+            &crate::backend::Waker::default(),
+            crate::paths::AppDirs {
+                config: root.join("config"),
+                state: root.join("state"),
+                cache: root.join("cache"),
+            },
+            crate::settings::Settings::default(),
+            crate::app::AppOptions {
+                media_controls: false,
+                restore_sign_in: false,
+                tray: false,
+                autostart: false,
+            },
+        );
+        app.backend.set_offline(true);
+        app.settings.winamp_window = true;
+        let folder = std::path::PathBuf::from("/music");
+        app.settings.local_files_folder = Some("/music".into());
+        let uris = ["Zed:A:Last:10", "Abba:A:First+Song:20"]
+            .iter()
+            .map(|rest| format!("spotify:local:{rest}"))
+            .chain(["spotify:local::::30".to_string()])
+            .map(|uri| (uri, folder.join("My demo.mp3")))
+            .collect();
+        app.handle_backend_events(vec![
+            crate::backend::Event::LocalFiles {
+                folder: folder.clone(),
+                uris: std::sync::Arc::new(uris),
+            },
+            crate::backend::Event::UnplayableFiles { folder, count: 2 },
+        ]);
+        app.apply(Action::FocusSearch, &ctx);
+        assert!(app.winamp.finding);
+        app.search.query.clear();
+        let rows = found_rows(&app, None);
+        let labels: Vec<&str> = rows.iter().map(|row| row.label.as_str()).collect();
+        // A file without tags goes by its name.
+        assert_eq!(
+            labels,
+            [
+                "My folder (3), 2 files can't play",
+                "1. My demo",
+                "2. Abba - First Song",
+                "3. Zed - Last"
+            ]
+        );
+        app.local_ready = true;
+        app.remote = None;
+        app.selected_device = None;
+        app.actions.clear();
+        play_found(&mut app, &rows, 3);
+        assert!(
+            matches!(app.actions.as_slice(), [Action::PlayUris { uris, index: 2 }]
+                if uris.len() == 3 && uris[2] == "spotify:local:Zed:A:Last:10"),
+            "{:?}",
+            app.actions
+        );
+        // Words match in any order, across artist and title.
+        app.search.query = "song abba".into();
+        app.search.committed = "song abba".into();
+        app.search.catalogue_pending = false;
+        app.search.typed_at = None;
+        let rows = found_rows(&app, None);
+        assert_eq!(rows[1].label, "1. Abba - First Song");
+        assert!(rows[2].heading);
+        app.close_finder();
+        assert!(!app.winamp.finding && app.search.query.is_empty());
+        app.backend.shutdown();
     }
 
     /// A title that reads right to left goes against the right edge even

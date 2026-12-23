@@ -873,6 +873,10 @@ pub struct App {
     intent_track: Option<TrackIntent>,
     /// The row the current song was started from, while it still plays.
     played_row: Option<PlayedRow>,
+    /// The local files folder's songs in order, for the mini player's list.
+    pub folder_songs: Vec<PlayableItem>,
+    /// Audio files in the folder that cannot play.
+    pub folder_unplayable: usize,
     /// The songs found in the local files folder, as the `spotify:local:`
     /// URIs a playlist lists them by; `None` until the folder is read.
     pub local_files: Option<(
@@ -1583,6 +1587,8 @@ impl App {
             intent_track: None,
             played_row: None,
             local_files: None,
+            folder_songs: Vec::new(),
+            folder_unplayable: 0,
             shuffle_wanted: session.shuffle_on,
             repeat_wanted: RepeatMode::from_api(&session.repeat),
             shuffle_set_at: None,
@@ -2487,13 +2493,15 @@ impl App {
         self.requested_track_preview()
             .or_else(|| self.now_playing_live())
             .or_else(|| self.resume_preview())
+            .map(|now| self.with_song_title(now))
     }
 
     fn refresh_frame_now(&mut self) {
         self.frame_now = self
             .requested_track_preview()
             .or_else(|| self.now_playing_live())
-            .or_else(|| self.resume_preview());
+            .or_else(|| self.resume_preview())
+            .map(|now| self.with_song_title(now));
     }
 
     /// Keep the player bar on the same requested song as the playlist marker
@@ -3039,7 +3047,7 @@ impl App {
         self.handle_backend_events(events);
     }
 
-    fn handle_backend_events(&mut self, events: Vec<Event>) {
+    pub(crate) fn handle_backend_events(&mut self, events: Vec<Event>) {
         for event in events {
             // Offline, as in demo mode, disk-only audio clearing, colours
             // read from cover art and local update checks still come through.
@@ -3116,12 +3124,21 @@ impl App {
                 }
                 Event::LocalFilesFolderChosen(Some(folder)) => {
                     self.set_local_files_folder(Some(folder));
+                    if self.settings.winamp_window {
+                        self.show_folder_songs();
+                    }
                 }
                 Event::LocalFilesFolderChosen(None) => {}
                 Event::LocalFiles { folder, uris } => {
                     // A scan of a folder since replaced says nothing now.
                     if self.settings.local_files_folder().as_ref() == Some(&folder) {
+                        self.folder_songs = folder_songs(&uris);
                         self.local_files = Some((folder, uris));
+                    }
+                }
+                Event::UnplayableFiles { folder, count } => {
+                    if self.settings.local_files_folder().as_ref() == Some(&folder) {
+                        self.folder_unplayable = count;
                     }
                 }
                 Event::PlaylistCoverChosen {
@@ -12765,10 +12782,59 @@ impl App {
             .as_ref()
             .map(|folder| folder.to_string_lossy().into_owned());
         self.local_files = None;
+        self.folder_songs.clear();
+        self.folder_unplayable = 0;
         if let Some(folder) = folder {
             self.backend.send(Command::ScanLocalFiles(folder));
         }
         self.actions.push(Action::RestartEngine);
+    }
+
+    /// Opens the mini player's search with nothing typed, which lists the
+    /// songs of the local files folder.
+    pub(crate) fn show_folder_songs(&mut self) {
+        self.close_finder();
+        self.open_finder();
+    }
+
+    /// Opens the search at the top of the mini player's list.
+    pub(crate) fn open_finder(&mut self) {
+        self.settings.playlist_open = true;
+        self.settings.playlist_shaded = false;
+        self.settings_dirty = true;
+        self.winamp.finding = true;
+        self.winamp.finder_focus = true;
+        self.winamp.reset_playlist_view();
+    }
+
+    /// Back from the mini player's search to the queue.
+    pub(crate) fn close_finder(&mut self) {
+        self.winamp.finding = false;
+        self.winamp.finder_added.clear();
+        self.winamp.reset_playlist_view();
+        if !self.search.query.is_empty() {
+            self.search.query.clear();
+            self.search.edit_run += 1;
+            self.search.typed_at = Some(Instant::now());
+        }
+    }
+
+    /// The title to show for a song: a local file without one goes by its
+    /// file name.
+    pub fn song_title(&self, uri: &str, title: &str) -> String {
+        if title.is_empty()
+            && let Some(name) = self.local_file(uri).and_then(std::path::Path::file_stem)
+        {
+            return name.to_string_lossy().into_owned();
+        }
+        title.to_string()
+    }
+
+    fn with_song_title(&self, mut now: NowPlaying) -> NowPlaying {
+        if now.title.is_empty() {
+            now.title = self.song_title(&now.uri, &now.title);
+        }
+        now
     }
 
     /// Whether the song at `uri` can be queued. Spotify's queue refuses a
@@ -14066,6 +14132,12 @@ impl App {
             }
             Action::SetSearchFilter(filter) => self.search.filter = filter,
             Action::SetTopPeriod(period) => self.set_top_period(period),
+            // The mini player searches in its own list.
+            Action::FocusSearch
+                if self.settings.winamp_window && self.winamp.skin.wmp.is_none() =>
+            {
+                self.open_finder();
+            }
             Action::FocusSearch => {
                 self.search.focus_requested = true;
                 if !matches!(self.page(), Page::Search) {
@@ -16204,6 +16276,34 @@ fn increase_playlist_total(playlist: &mut Playlist, added: u32) {
 }
 
 const LOCAL_URI_PREFIX: &str = "spotify:local:";
+
+/// The local files folder's songs by artist, album and title. A file with no
+/// title goes by its name.
+fn folder_songs(
+    files: &std::collections::HashMap<String, std::path::PathBuf>,
+) -> Vec<PlayableItem> {
+    let mut songs: Vec<_> = files
+        .iter()
+        .filter_map(|(uri, path)| {
+            let mut item = crate::session_reads::local_item(uri)?;
+            if let PlayableItem::Track(track) = &mut item
+                && track.name.is_empty()
+            {
+                track.name = path.file_stem()?.to_string_lossy().into_owned();
+            }
+            let album = match &item {
+                PlayableItem::Track(track) => {
+                    track.album.as_ref().map(|album| album.name.to_lowercase())
+                }
+                _ => None,
+            };
+            let key = (item.subtitle().to_lowercase(), album, path.to_path_buf());
+            Some((key, item))
+        })
+        .collect();
+    songs.sort_by(|(a, _), (b, _)| a.cmp(b));
+    songs.into_iter().map(|(_, item)| item).collect()
+}
 
 /// Whether the local engine's own queue takes `uri`: a track, an episode or
 /// a local file, which librespot plays from the local files folder.

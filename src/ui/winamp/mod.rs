@@ -459,6 +459,23 @@ pub fn show(app: &mut App, ui: &mut Ui) {
     for path in dropped_skins(&ctx) {
         app.actions.push(Action::InstallSkin(path));
     }
+    // A folder of music dropped on the player becomes the local files folder.
+    let folder = ctx.input(|input| {
+        let files = input.raw.dropped_files.iter();
+        files
+            .map(|file| file.path().to_path_buf())
+            .find(|path| path.is_dir())
+    });
+    if let Some(folder) = folder {
+        app.set_local_files_folder(Some(folder));
+        app.show_folder_songs();
+    }
+    // Winamp's key for jumping to a song.
+    if !ctx.text_edit_focused()
+        && ctx.input_mut(|input| input.consume_key(egui::Modifiers::NONE, egui::Key::J))
+    {
+        app.open_finder();
+    }
 
     let textures = app.winamp.textures(&ctx);
     let skin = app.winamp.skin.clone();
@@ -886,6 +903,15 @@ fn options_menu(app: &mut App, ui: &mut Ui, unit: f32) {
         {
             app.actions.push(Action::SetWinampTaskbar(visible));
         }
+    }
+    if ui
+        .checkbox(
+            &mut app.settings.start_in_mini_player,
+            gettext(locale, "Start in this player").as_ref(),
+        )
+        .changed()
+    {
+        app.mark_settings_dirty();
     }
     let mut milkdrop = app.settings.milkdrop_open;
     if ui

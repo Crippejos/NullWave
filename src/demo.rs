@@ -1790,6 +1790,36 @@ pub fn apply_flags(app: &mut App, page: Option<&str>, show: Option<&str>) {
                 app.actions.push(Action::Next);
             }
             // Use the built-in skin for deterministic screenshots.
+            "winamp-search" | "winamp-folder" => {
+                app.settings.winamp_window = true;
+                app.settings.skin = None;
+                app.settings.skin_scale = Some(2);
+                app.settings.local_files_folder = Some("/home/you/Music".into());
+                app.folder_songs = [
+                    "Ida+Rask:Hem:Copper+Sun:227",
+                    "Ida+Rask:Hem:Last+Tram+Home:268",
+                    "Modemkid:56k:Dial-Up+Heart:213",
+                    "Pell+%26+Moa:Nattbuss:Night+Bus+76:201",
+                    "S%C3%B6dra+Station:Vinter:Kaffe%2C+tack:178",
+                    "S%C3%B6dra+Station:Vinter:Vinterd%C3%A4ck:286",
+                ]
+                .iter()
+                .filter_map(|rest| {
+                    crate::session_reads::local_item(&format!("spotify:local:{rest}"))
+                })
+                .collect();
+                app.local_files = Some(("/home/you/Music".into(), Default::default()));
+                app.folder_unplayable = 3;
+                app.winamp.finding = true;
+                if surface == "winamp-folder" {
+                    app.search.query.clear();
+                } else {
+                    app.search.query = "sun".into();
+                    app.search.committed = "sun".into();
+                    app.search.typed_at = None;
+                    app.search.catalogue_pending = false;
+                }
+            }
             "winamp" | "winamp-bars" | "winamp-scope" | "winamp-turkish" => {
                 app.settings.winamp_window = true;
                 app.settings.skin = None;

@@ -283,7 +283,11 @@ fn mark_rgba(size: usize, polished: bool) -> Vec<u8> {
                 continue;
             }
             let mut colour = if polished {
-                let rim = mix([214.0, 221.0, 232.0], [78.0, 87.0, 105.0], (v - 2.0) / 124.0);
+                let rim = mix(
+                    [214.0, 221.0, 232.0],
+                    [78.0, 87.0, 105.0],
+                    (v - 2.0) / 124.0,
+                );
                 let lit = (v - 8.0) / 112.0;
                 let face = if lit < 0.55 {
                     mix([255.0, 160.0, 102.0], ORANGE, lit / 0.55)

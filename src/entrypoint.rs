@@ -485,6 +485,10 @@ pub(crate) fn run() -> eframe::Result<()> {
         log::warn!("unable to set the Dock icon: {error}");
     }
     let mut settings = settings::Settings::load(&dirs.settings_file());
+    // Without a sign-in the app turns to the big window by itself.
+    if settings.start_in_mini_player {
+        settings.winamp_window = true;
+    }
     // An update an earlier run downloaded installs now, before anything
     // opens, when it installs on its own. The helper relaunches the new
     // version with this launch's link and options; it shows the window,

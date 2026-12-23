@@ -166,6 +166,13 @@ pub struct WinampState {
     /// The playlist window: its first visible row, the row clicked, the
     /// wheel's leftover, and the corner drag's leftover.
     pub playlist_scroll: usize,
+    /// Whether the list shows search results and the folder's songs rather
+    /// than the queue.
+    pub finding: bool,
+    /// Give the search field the keyboard on the next frame.
+    pub finder_focus: bool,
+    /// Songs queued from the results, to tick them.
+    pub finder_added: std::collections::HashSet<String>,
     /// The rows selected, by URI; Ctrl-click adds and removes, SEL has
     /// the rest.
     pub playlist_selection: std::collections::HashSet<usize>,
@@ -276,6 +283,14 @@ impl SkinWatch {
 }
 
 impl WinampState {
+    /// Scrolls the list to its top and drops the selection, whose rows are
+    /// about to change.
+    pub fn reset_playlist_view(&mut self) {
+        self.playlist_scroll = 0;
+        self.playlist_wheel = 0.0;
+        self.playlist_selection.clear();
+    }
+
     pub fn new(restore_pos: Option<[f32; 2]>, tap: Arc<AudioTap>, eq: crate::eq::SharedEq) -> Self {
         Self {
             skin: Skin::builtin(),
@@ -313,6 +328,9 @@ impl WinampState {
             analyser: Analyser::default(),
             eq,
             playlist_scroll: 0,
+            finding: false,
+            finder_focus: false,
+            finder_added: std::collections::HashSet::new(),
             playlist_selection: std::collections::HashSet::new(),
             playlist_wheel: 0.0,
             playlist_resize: 0.0,
