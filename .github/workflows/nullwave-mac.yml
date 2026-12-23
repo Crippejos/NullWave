@@ -12,7 +12,12 @@ concurrency:
   cancel-in-progress: true
 jobs:
   mac:
-    runs-on: macos-latest
+    # Two pools of machines, as either can be full. Both build for Apple Silicon.
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-latest, macos-15-intel]
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v7
@@ -26,12 +31,12 @@ jobs:
           version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
           mkdir -p dist/image
           bash packaging/macos/bundle.sh target/aarch64-apple-darwin/release/spotifast dist/image/NullWave.app "$version"
-          dist/image/NullWave.app/Contents/MacOS/NullWave --version
+          if [ "$(uname -m)" = arm64 ]; then dist/image/NullWave.app/Contents/MacOS/NullWave --version; fi
           cp LICENSE dist/image/
           ln -s /Applications dist/image/Applications
           hdiutil create -volname NullWave -srcfolder dist/image -format UDZO dist/NullWave.dmg
       - uses: actions/upload-artifact@v7
         with:
-          name: NullWave-mac
+          name: NullWave-mac-${{ matrix.runner }}
           path: dist/NullWave.dmg
           if-no-files-found: error
