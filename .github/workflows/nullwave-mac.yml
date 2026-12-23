@@ -21,11 +21,34 @@ jobs:
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v7
+      # Compiled libraries, kept from build to build.
+      - uses: actions/cache/restore@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: mac-${{ matrix.runner }}-${{ hashFiles('Cargo.lock') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: mac-${{ matrix.runner }}-
       - name: Build
         run: |
           rustup show
           rustup target add aarch64-apple-darwin
-          cargo build --release --locked --target aarch64-apple-darwin
+          set -o pipefail
+          if ! cargo build --release --locked --target aarch64-apple-darwin 2>&1 | tee build.log; then
+            # The errors, on the run's own page.
+            grep -E '^error' -A 14 build.log | head -60 > errors.log || tail -40 build.log > errors.log
+            echo "::error::$(sed 's/%/%25/g' errors.log | awk '{printf "%s%%0A", $0}')"
+            exit 1
+          fi
+      - uses: actions/cache/save@v4
+        if: always()
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: mac-${{ matrix.runner }}-${{ hashFiles('Cargo.lock') }}-${{ github.run_id }}-${{ github.run_attempt }}
       - name: App and disk image
         run: |
           version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
