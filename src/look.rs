@@ -18,7 +18,7 @@ use crate::theme::{Icon, Palette, RADIUS, RADIUS_SMALL};
 /// fastframe-ui's colours from a Spotifast palette.
 pub fn colors(palette: &Palette) -> Colors {
     let mut colors = Colors::from_base(
-        "Spotifast",
+        "NullWave",
         palette.dark,
         &BaseColors {
             window: palette.window,
@@ -59,8 +59,8 @@ const HEIGHTS: [f32; 4] = [28.0, 30.0, 32.0, 38.0];
 pub fn look(palette: &Palette) -> Look {
     let colors = colors(palette);
     Look::fastframe()
-        .named("Spotifast")
-        .with_theme(Theme::uniform("Spotifast", colors))
+        .named("NullWave")
+        .with_theme(Theme::uniform("NullWave", colors))
         .with_shape(|shape| {
             // Controls round at 6, cards and menus at 8 (theme.rs RADIUS).
             shape.radius = f32::from(RADIUS_SMALL + 2);

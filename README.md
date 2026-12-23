@@ -1,3 +1,31 @@
+# NullWave
+
+A personal music player in the spirit of Winamp, for Mac. NullWave plays Spotify
+(Premium required) and local files, with a classic mini player, a ten-band
+equalizer, a playlist window and MilkDrop visuals.
+
+NullWave is a fork of [Spotifast](https://github.com/crmne/spotifast) by Carmine
+Paolino, used under the MIT licence (see `LICENSE`). It is not affiliated with
+Spotifast or Spotify AB. Spotifast's own README follows below.
+
+## What is different from Spotifast
+
+- NullWave name, icon, gunmetal and orange colours
+- The NullWave skin is built in and is the default mini player
+- Its own settings, cache and sign-in, so it can sit beside Spotifast
+- Spotifast's updater is off, so it can never replace NullWave
+
+## Build
+
+Every push builds `NullWave.dmg` under **Actions → NullWave for Mac**. On a Mac with
+Rust installed, `cargo run --release` starts it directly.
+
+The skin is drawn by `contrib/nullwave-skin`: `mkdir skin && rustc --edition 2024
+main.rs && ./main`, then zip the contents of `skin` into
+`assets/skins/spotifast.wsz`.
+
+---
+
 <p align="center">
   <img src="docs/assets/images/logo.svg" alt="Spotifast logo" width="88" height="88">
 </p>

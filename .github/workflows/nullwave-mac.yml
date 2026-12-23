@@ -1,0 +1,37 @@
+# Builds NullWave for Apple Silicon on every push and keeps the disk image as a
+# download on the run's page. Not signed with an Apple Developer ID.
+name: NullWave for Mac
+on:
+  push:
+    branches: [nullwave, main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: nullwave-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  mac:
+    runs-on: macos-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build
+        run: |
+          rustup show
+          rustup target add aarch64-apple-darwin
+          cargo build --release --locked --target aarch64-apple-darwin
+      - name: App and disk image
+        run: |
+          version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
+          mkdir -p dist/image
+          bash packaging/macos/bundle.sh target/aarch64-apple-darwin/release/spotifast dist/image/NullWave.app "$version"
+          dist/image/NullWave.app/Contents/MacOS/NullWave --version
+          cp LICENSE dist/image/
+          ln -s /Applications dist/image/Applications
+          hdiutil create -volname NullWave -srcfolder dist/image -format UDZO dist/NullWave.dmg
+      - uses: actions/upload-artifact@v7
+        with:
+          name: NullWave-mac
+          path: dist/NullWave.dmg
+          if-no-files-found: error

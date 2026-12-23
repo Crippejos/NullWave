@@ -506,7 +506,7 @@ impl Default for Settings {
             soloist_enabled: false,
             soloist_quality: None,
             soloist_normalize: true,
-            device_name: "Spotifast".to_string(),
+            device_name: "NullWave".to_string(),
             bitrate: 320,
             normalisation: false,
             autoplay: true,
@@ -560,16 +560,15 @@ impl Default for Settings {
             winamp_window: false,
             winamp_show_taskbar: true,
             custom_titlebar: false,
-            // New installs open the mini player in our own wide skin; a file
-            // that says null keeps the classic one it chose.
-            skin: Some(crate::skin::WIDE.into()),
+            // The built-in classic skin, NullWave.
+            skin: None,
             random_skin: false,
             skin_scale: None,
             winamp_on_top: false,
             vis: VisMode::default(),
-            playlist_open: false,
+            playlist_open: true,
             playlist_height: 174,
-            eq_open: false,
+            eq_open: true,
             eq_on: false,
             eq_preamp_db: 0.0,
             eq_bands_db: [0.0; 10],
@@ -1236,7 +1235,7 @@ mod tests {
             })
         ));
         assert_eq!(paired.cached_palette(false), Some(latte));
-        assert_eq!(paired.cached_palette(true), None, "dark stays Spotifast's");
+        assert_eq!(paired.cached_palette(true), None, "dark stays NullWave's");
         let encoded = serde_json::to_string(&paired).unwrap();
         let decoded: Settings = serde_json::from_str(&encoded).unwrap();
         assert_eq!(decoded, paired);
@@ -1373,11 +1372,11 @@ mod tests {
     }
 
     #[test]
-    fn older_settings_keep_the_winamp_window_closed_and_get_our_wide_skin() {
+    fn older_settings_keep_the_winamp_window_closed_and_get_the_built_in_skin() {
         let settings: Settings = serde_json::from_str(r#"{"zoom": 1.2}"#).unwrap();
         assert!(!settings.winamp_window);
         assert!(settings.winamp_show_taskbar);
-        assert_eq!(settings.skin.as_deref(), Some(crate::skin::WIDE));
+        assert_eq!(settings.skin, None);
         let chose_classic: Settings = serde_json::from_str(r#"{"skin": null}"#).unwrap();
         assert_eq!(
             chose_classic.skin, None,
@@ -1386,7 +1385,8 @@ mod tests {
         assert_eq!(settings.skin_scale, None);
         assert!(!settings.winamp_on_top);
         assert_eq!(settings.vis, super::VisMode::Bars);
-        assert!(!settings.playlist_open);
+        assert!(settings.playlist_open);
+        assert!(settings.eq_open);
         assert_eq!(settings.playlist_height, 174);
         assert!(!settings.eq_on);
         assert_eq!(settings.eq_bands_db, [0.0; 10]);

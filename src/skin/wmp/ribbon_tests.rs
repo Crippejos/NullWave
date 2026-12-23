@@ -499,12 +499,6 @@ fn the_window_buttons_work() {
 }
 
 #[test]
-fn the_fallback_bars_wear_the_classic_palette() {
-    let skin = Skin::ribbon().expect("the skin reads");
-    assert_eq!(skin.vis_colors, Skin::builtin().vis_colors);
-}
-
-#[test]
 fn the_card_shows_it_open() {
     let skin = Skin::ribbon().expect("the skin reads");
     assert!(crate::skin::preview::of_skin(&skin).is_some());

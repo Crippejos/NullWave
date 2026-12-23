@@ -216,7 +216,7 @@ pub fn tray_template_rgba(size: usize) -> Vec<u8> {
     let mut rgba = mark_rgba(size, false);
     for pixel in rgba.as_chunks_mut::<4>().0 {
         // The triangle is the dark colour; make it a hole instead.
-        if pixel[1] < 128 {
+        if pixel[0] < 128 {
             pixel[3] = 0;
         }
         pixel[0] = 0;
@@ -266,8 +266,8 @@ fn triangle_distance(p: (f32, f32), a: (f32, f32), b: (f32, f32), c: (f32, f32))
 /// set a little left of its box so it looks centred. `polished` adds the
 /// darker rim, the lit face and the bright edge between them.
 fn mark_rgba(size: usize, polished: bool) -> Vec<u8> {
-    const GREEN: [f32; 3] = [30.0, 215.0, 96.0];
-    const INK: [f32; 3] = [11.0, 14.0, 12.0];
+    const ORANGE: [f32; 3] = [255.0, 107.0, 44.0];
+    const INK: [f32; 3] = [26.0, 10.0, 2.0];
     let mut rgba = vec![0u8; size * size * 4];
     // The disc keeps two pixels of margin, so its edge is never clipped.
     let unit = (size as f32 / 2.0 - 2.0) / 62.0;
@@ -283,12 +283,12 @@ fn mark_rgba(size: usize, polished: bool) -> Vec<u8> {
                 continue;
             }
             let mut colour = if polished {
-                let rim = mix([24.0, 192.0, 85.0], [12.0, 138.0, 58.0], (v - 2.0) / 124.0);
+                let rim = mix([214.0, 221.0, 232.0], [78.0, 87.0, 105.0], (v - 2.0) / 124.0);
                 let lit = (v - 8.0) / 112.0;
                 let face = if lit < 0.55 {
-                    mix([92.0, 240.0, 149.0], GREEN, lit / 0.55)
+                    mix([255.0, 160.0, 102.0], ORANGE, lit / 0.55)
                 } else {
-                    mix(GREEN, [21.0, 182.0, 80.0], (lit - 0.55) / 0.45)
+                    mix(ORANGE, [214.0, 76.0, 20.0], (lit - 0.55) / 0.45)
                 };
                 let on_face = ((54.4 - distance) * unit + 0.5).clamp(0.0, 1.0);
                 let mut colour = mix(rim, face, on_face);
@@ -296,14 +296,14 @@ fn mark_rgba(size: usize, polished: bool) -> Vec<u8> {
                 // the top, shaded at the bottom.
                 let edge = (1.0 - (distance - 55.0).abs() / 0.9).clamp(0.0, 1.0);
                 let (tone, strength) = if lit < 0.5 {
-                    ([217.0, 255.0, 232.0], 1.0 - 1.3 * lit)
+                    ([255.0, 226.0, 208.0], 1.0 - 1.3 * lit)
                 } else {
-                    ([10.0, 110.0, 46.0], 0.35 + 1.1 * (lit - 0.5))
+                    ([120.0, 44.0, 10.0], 0.35 + 1.1 * (lit - 0.5))
                 };
                 colour = mix(colour, tone, edge * strength.clamp(0.0, 1.0));
                 colour
             } else {
-                GREEN
+                ORANGE
             };
             let triangle = triangle_distance((u, v), (49.2, 43.5), (49.2, 84.5), (86.1, 64.0));
             let glyph = ((5.0 - triangle) * unit + 0.5).clamp(0.0, 1.0);
@@ -459,14 +459,14 @@ mod tests {
         // #given the icon at a dock size and at a tray size
         let (large, small) = (app_icon_rgba(128), app_icon_rgba(32));
 
-        // #then both have a darker rim around a lighter face
+        // #then both have a pale steel rim around an orange face
         let rim = pixel(&large, 128, 64, 6);
         let face = pixel(&large, 128, 64, 20);
         assert!(
-            face[1] > rim[1],
-            "face {face:?} should be lighter than rim {rim:?}"
+            rim[2] > face[2] && face[0] > 200,
+            "face {face:?} should be orange inside rim {rim:?}"
         );
-        assert!(pixel(&small, 32, 16, 6)[1] > pixel(&small, 32, 16, 2)[1]);
+        assert!(pixel(&small, 32, 16, 6)[2] < pixel(&small, 32, 16, 2)[2]);
         // #and a lit top fading to a deeper bottom
         let low = pixel(&large, 128, 64, 108);
         assert!(face[1] > low[1]);

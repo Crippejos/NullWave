@@ -8,7 +8,7 @@ msgstr ""
 "template=translation.yml\n"
 "POT-Creation-Date: 2026-12-14 16:41+0100\n"
 "PO-Revision-Date: 2026-10-06 18:00+0300\n"
-"Last-Translator: Spotifast contributors\n"
+"Last-Translator: NullWave contributors\n"
 "Language-Team: Ukrainian\n"
 "Language: uk\n"
 "MIME-Version: 1.0\n"
@@ -312,8 +312,8 @@ msgid "Mute"
 msgstr "Вимкнути звук"
 
 #: src/ui/player_bar.rs:1056
-msgid "This device's volume can't be changed from Spotifast"
-msgstr "Гучність цього пристрою не можна змінити зі Spotifast"
+msgid "This device's volume can't be changed from NullWave"
+msgstr "Гучність цього пристрою не можна змінити зі NullWave"
 
 #: src/ui/player_bar.rs:1076 src/ui/devices.rs:400
 msgid "Connect to a device"
@@ -462,8 +462,8 @@ msgstr "Немає підключення до мережі"
 #: src/ui/collection.rs:3230 src/ui/collection.rs:3489 src/ui/home.rs:34
 #: src/ui/library.rs:263 src/ui/show.rs:69 src/ui/show.rs:115
 #: src/ui/show.rs:145
-msgid "Spotifast will reconnect automatically when your connection returns."
-msgstr "Spotifast автоматично підключиться, коли з’єднання відновиться."
+msgid "NullWave will reconnect automatically when your connection returns."
+msgstr "NullWave автоматично підключиться, коли з’єднання відновиться."
 
 #. Translators: Keep {error} unchanged. It is the original failure detail.
 #: src/ui/lyrics.rs:260 src/ui/lyrics.rs:569 src/ui/lyrics.rs:972
@@ -737,8 +737,8 @@ msgid "Restoring proxy settings"
 msgstr "Відновлення налаштувань проксі"
 
 #: src/app.rs:1876
-msgid "Couldn't change how Spotifast starts with your computer."
-msgstr "Не вдалося змінити запуск Spotifast разом із комп’ютером."
+msgid "Couldn't change how NullWave starts with your computer."
+msgstr "Не вдалося змінити запуск NullWave разом із комп’ютером."
 
 #: src/app.rs:2191 src/ui/soloist.rs:894
 msgid "Starting Soloist…"
@@ -806,12 +806,12 @@ msgstr ""
 #. Translators: {version} is a version number such as 1.4.0.
 #: src/app.rs:3404
 #, rust-format
-msgid "Spotifast {version} is available"
-msgstr "Доступна версія Spotifast {version}"
+msgid "NullWave {version} is available"
+msgstr "Доступна версія NullWave {version}"
 
 #: src/app.rs:3415
-msgid "Spotifast is up to date"
-msgstr "У вас найновіша версія Spotifast"
+msgid "NullWave is up to date"
+msgstr "У вас найновіша версія NullWave"
 
 #. Translators: {error} is an error message.
 #: src/app.rs:3423
@@ -829,28 +829,28 @@ msgstr ""
 
 #: src/app.rs:3498
 msgid ""
-"Spotify's new Soloist build kept crashing on this computer, so Spotifast "
+"Spotify's new Soloist build kept crashing on this computer, so NullWave "
 "went back to the previous one."
 msgstr ""
 "Нова збірка Soloist від Spotify постійно аварійно завершувалася на цьому "
-"комп’ютері, тому Spotifast повернувся до попередньої."
+"комп’ютері, тому NullWave повернувся до попередньої."
 
 #: src/app.rs:3509
 msgid ""
-"Soloist will use this key until Spotifast quits, but can't save it: no "
+"Soloist will use this key until NullWave quits, but can't save it: no "
 "Secret portal backend answered. Enable one, such as GNOME Keyring or "
 "KWallet, to keep the key."
 msgstr ""
-"Soloist використовуватиме цей ключ, доки ви не закриєте Spotifast, але не "
+"Soloist використовуватиме цей ключ, доки ви не закриєте NullWave, але не "
 "може його зберегти: жоден бекенд порталу Secret не відповів. Увімкніть "
 "якийсь, наприклад GNOME Keyring або KWallet, щоб зберегти ключ."
 
 #: src/app.rs:3511
 msgid ""
-"Soloist will use this key until Spotifast quits, but can't save it: the "
+"Soloist will use this key until NullWave quits, but can't save it: the "
 "system credential store is unavailable. Unlock or enable it to keep the key."
 msgstr ""
-"Soloist використовуватиме цей ключ, доки ви не закриєте Spotifast, але не "
+"Soloist використовуватиме цей ключ, доки ви не закриєте NullWave, але не "
 "може його зберегти: системне сховище облікових даних недоступне. Розблокуйте "
 "або увімкніть його, щоб зберегти ключ."
 
@@ -1087,8 +1087,8 @@ msgid "This song's album is not on Spotify"
 msgstr "Альбому цієї пісні немає в Spotify"
 
 #: src/app.rs:10684
-msgid "Spotifast cannot open this kind of Spotify link"
-msgstr "Spotifast не може відкрити таке посилання Spotify"
+msgid "NullWave cannot open this kind of Spotify link"
+msgstr "NullWave не може відкрити таке посилання Spotify"
 
 #: src/app.rs:10933
 msgid "Nothing is playing. Pick something first"
@@ -1408,31 +1408,31 @@ msgstr "Реєстрація у Spotify"
 
 #: src/ui/settings.rs:545
 msgid ""
-"You're still on the shared sign-in Spotifast used before, which Spotify can "
-"stop accepting at any time. Register Spotifast to keep listening."
+"You're still on the shared sign-in NullWave used before, which Spotify can "
+"stop accepting at any time. Register NullWave to keep listening."
 msgstr ""
-"Ви досі використовуєте спільний вхід, який Spotifast використовував раніше, "
-"а Spotify може будь-коли перестати його приймати. Зареєструйте Spotifast, "
+"Ви досі використовуєте спільний вхід, який NullWave використовував раніше, "
+"а Spotify може будь-коли перестати його приймати. Зареєструйте NullWave, "
 "щоб слухати далі."
 
 #: src/ui/settings.rs:550
-msgid "Spotifast connects with the Client ID you registered with Spotify."
+msgid "NullWave connects with the Client ID you registered with Spotify."
 msgstr ""
-"Spotifast під’єднується за допомогою Client ID, який ви зареєстрували у "
+"NullWave під’єднується за допомогою Client ID, який ви зареєстрували у "
 "Spotify."
 
 #: src/ui/settings.rs:555 src/ui/dialogs.rs:54 src/ui/login.rs:456
 #: src/ui/mod.rs:439
-msgid "Register Spotifast"
-msgstr "Зареєструвати Spotifast"
+msgid "Register NullWave"
+msgstr "Зареєструвати NullWave"
 
 #: src/ui/settings.rs:558
 msgid "It takes about two minutes in Spotify's developer dashboard."
 msgstr "Це займе близько двох хвилин у панелі розробника Spotify."
 
 #: src/ui/settings.rs:563
-msgid "Spotifast registered"
-msgstr "Spotifast зареєстровано"
+msgid "NullWave registered"
+msgstr "NullWave зареєстровано"
 
 #: src/ui/settings.rs:567
 msgid ""
@@ -1442,8 +1442,8 @@ msgstr ""
 "спільний вхід."
 
 #: src/ui/settings.rs:572
-msgid "Spotifast uses your Client ID for Spotify's Web API."
-msgstr "Spotifast використовує ваш Client ID для Web API Spotify."
+msgid "NullWave uses your Client ID for Spotify's Web API."
+msgstr "NullWave використовує ваш Client ID для Web API Spotify."
 
 #: src/ui/settings.rs:578
 msgid "Authorize your Client ID"
@@ -1597,16 +1597,16 @@ msgstr "Відтворювати треки без тиші між ними."
 
 #: src/ui/settings.rs:806
 msgid ""
-"Spotifast hides to the system tray. Quit from the tray menu or with Ctrl+Q."
+"NullWave hides to the system tray. Quit from the tray menu or with Ctrl+Q."
 msgstr ""
-"Spotifast згортається в системний трей. Вийти можна через меню трею або за "
+"NullWave згортається в системний трей. Вийти можна через меню трею або за "
 "допомогою Ctrl+Q."
 
 #: src/ui/settings.rs:811
 msgid ""
-"Spotifast hides to the menu bar. Quit from its menu-bar icon or with Cmd+Q."
+"NullWave hides to the menu bar. Quit from its menu-bar icon or with Cmd+Q."
 msgstr ""
-"Spotifast згортається в рядок меню. Вийти можна через значок у рядку меню "
+"NullWave згортається в рядок меню. Вийти можна через значок у рядку меню "
 "або за допомогою Cmd+Q."
 
 #: src/ui/settings.rs:817
@@ -1644,10 +1644,10 @@ msgstr "Локальні файли"
 
 #: src/ui/settings.rs:843
 msgid ""
-"When off, Spotifast lives in the menu bar and leaves Cmd+Tab. Open it from "
+"When off, NullWave lives in the menu bar and leaves Cmd+Tab. Open it from "
 "its menu-bar icon."
 msgstr ""
-"Якщо вимкнено, Spotifast лишається тільки в рядку меню і не з’являється в "
+"Якщо вимкнено, NullWave лишається тільки в рядку меню і не з’являється в "
 "Cmd+Tab. Відкривайте його через значок у рядку меню."
 
 #: src/ui/settings.rs:849
@@ -1821,9 +1821,9 @@ msgstr ""
 
 #: src/ui/settings.rs:1304
 msgid ""
-"Draw Spotifast's own title bar and window buttons instead of the desktop's."
+"Draw NullWave's own title bar and window buttons instead of the desktop's."
 msgstr ""
-"Використовувати власний рядок заголовка й кнопки вікна Spotifast замість "
+"Використовувати власний рядок заголовка й кнопки вікна NullWave замість "
 "елементів стільниці."
 
 #: src/ui/settings.rs:1312
@@ -2037,39 +2037,39 @@ msgstr "Пресети"
 #: src/ui/settings.rs:2082
 #, rust-format
 msgid ""
-"None yet in {folder}. Add .milk files here. Spotifast downloads presets when "
+"None yet in {folder}. Add .milk files here. NullWave downloads presets when "
 "MilkDrop first opens with an empty folder."
 msgstr ""
-"У {folder} поки немає пресетів. Додайте сюди файли .milk. Spotifast "
+"У {folder} поки немає пресетів. Додайте сюди файли .milk. NullWave "
 "завантажить пресети, коли MilkDrop уперше відкриється з порожньою папкою."
 
 #. Translators: {folder} is the path of the MilkDrop presets folder.
 #: src/ui/settings.rs:2088
 #, rust-format
 msgid ""
-"One preset in {folder}. Add .milk files here. Spotifast downloads presets "
+"One preset in {folder}. Add .milk files here. NullWave downloads presets "
 "when MilkDrop first opens with an empty folder."
 msgstr ""
-"У {folder} один пресет. Додайте сюди файли .milk. Spotifast завантажить "
+"У {folder} один пресет. Додайте сюди файли .milk. NullWave завантажить "
 "пресети, коли MilkDrop уперше відкриється з порожньою папкою."
 
 #. Translators: {count} is the number of presets, {folder} the path of the MilkDrop presets folder.
 #: src/ui/settings.rs:2094
 #, rust-format
 msgid ""
-"{count} preset in {folder}. Add .milk files here. Spotifast downloads "
+"{count} preset in {folder}. Add .milk files here. NullWave downloads "
 "presets when MilkDrop first opens with an empty folder."
 msgid_plural ""
-"{count} presets in {folder}. Add .milk files here. Spotifast downloads "
+"{count} presets in {folder}. Add .milk files here. NullWave downloads "
 "presets when MilkDrop first opens with an empty folder."
 msgstr[0] ""
-"У {folder} {count} пресет. Додайте сюди файли .milk. Spotifast завантажить "
+"У {folder} {count} пресет. Додайте сюди файли .milk. NullWave завантажить "
 "пресети, коли MilkDrop уперше відкриється з порожньою папкою."
 msgstr[1] ""
-"У {folder} {count} пресети. Додайте сюди файли .milk. Spotifast завантажить "
+"У {folder} {count} пресети. Додайте сюди файли .milk. NullWave завантажить "
 "пресети, коли MilkDrop уперше відкриється з порожньою папкою."
 msgstr[2] ""
-"У {folder} {count} пресетів. Додайте сюди файли .milk. Spotifast завантажить "
+"У {folder} {count} пресетів. Додайте сюди файли .milk. NullWave завантажить "
 "пресети, коли MilkDrop уперше відкриється з порожньою папкою."
 
 #: src/ui/settings.rs:2103
@@ -2243,10 +2243,10 @@ msgstr "Перевіряє GitHub раз на день. Особисті дан�
 #: src/ui/settings.rs:2466
 msgid ""
 "Downloads new releases in the background and installs them the next time "
-"Spotifast starts."
+"NullWave starts."
 msgstr ""
 "Завантажує нові версії у фоні та встановлює їх під час наступного запуску "
-"Spotifast."
+"NullWave."
 
 #: src/ui/settings.rs:2500 src/ui/show.rs:42
 msgid "About"
@@ -2303,8 +2303,8 @@ msgid "In the tray"
 msgstr "У треї"
 
 #: src/ui/settings.rs:2647
-msgid "Allow Spotifast in System Settings, General, Login Items."
-msgstr "Дозвольте Spotifast у Системних параметрах: Загальні, Елементи входу."
+msgid "Allow NullWave in System Settings, General, Login Items."
+msgstr "Дозвольте NullWave у Системних параметрах: Загальні, Елементи входу."
 
 #: src/ui/settings.rs:2653
 msgid ""
@@ -2323,13 +2323,13 @@ msgstr ""
 "закриття вікна». Доти відкривається вікно."
 
 #: src/ui/settings.rs:2664
-msgid "Open Spotifast when you log in, with its window or in the menu bar."
+msgid "Open NullWave when you log in, with its window or in the menu bar."
 msgstr ""
-"Відкривати Spotifast під час входу в систему: з вікном або в рядку меню."
+"Відкривати NullWave під час входу в систему: з вікном або в рядку меню."
 
 #: src/ui/settings.rs:2669
-msgid "Open Spotifast when you log in, with its window or in the tray."
-msgstr "Відкривати Spotifast під час входу в систему: з вікном або в треї."
+msgid "Open NullWave when you log in, with its window or in the tray."
+msgstr "Відкривати NullWave під час входу в систему: з вікном або в треї."
 
 #: src/ui/settings.rs:2775
 msgctxt "language"
@@ -2356,10 +2356,10 @@ msgstr "Слухайте через Spotify Soloist"
 
 #: src/ui/soloist.rs:320
 msgid ""
-"Spotify's own player, running on this computer. Spotifast sets it up and "
+"Spotify's own player, running on this computer. NullWave sets it up and "
 "keeps it updated."
 msgstr ""
-"Власний програвач Spotify, що працює на цьому комп’ютері. Spotifast "
+"Власний програвач Spotify, що працює на цьому комп’ютері. NullWave "
 "налаштовує й оновлює його."
 
 #: src/ui/soloist.rs:326
@@ -2367,8 +2367,8 @@ msgid "Get your personal key from Spotify."
 msgstr "Отримайте особистий ключ від Spotify."
 
 #: src/ui/soloist.rs:327
-msgid "Spotifast downloads the player."
-msgstr "Spotifast завантажить програвач."
+msgid "NullWave downloads the player."
+msgstr "NullWave завантажить програвач."
 
 #: src/ui/soloist.rs:328
 msgid "Choose it once in the Spotify app."
@@ -2392,10 +2392,10 @@ msgstr "Отримайте ключ Soloist"
 
 #: src/ui/soloist.rs:373
 msgid ""
-"Spotify gives each Premium account its own key. Spotifast keeps it in your "
+"Spotify gives each Premium account its own key. NullWave keeps it in your "
 "system's credential store."
 msgstr ""
-"Spotify видає кожному обліковому запису Premium окремий ключ. Spotifast "
+"Spotify видає кожному обліковому запису Premium окремий ключ. NullWave "
 "зберігає його в системному сховищі облікових даних."
 
 #: src/ui/soloist.rs:389
@@ -2555,8 +2555,8 @@ msgid "Soloist needs your key"
 msgstr "Для Soloist потрібен ваш ключ"
 
 #: src/ui/soloist.rs:780 src/ui/soloist.rs:901
-msgid "Spotifast can't find the key you saved."
-msgstr "Spotifast не може знайти збережений ключ."
+msgid "NullWave can't find the key you saved."
+msgstr "NullWave не може знайти збережений ключ."
 
 #: src/ui/soloist.rs:783 src/ui/soloist.rs:1048
 msgid "Add your key"
@@ -2682,17 +2682,17 @@ msgstr "Це не схоже на ключ Soloist."
 
 #: src/soloist/mod.rs:88
 msgid ""
-"Spotifast couldn't reach your saved key. Unlock the system credential store "
+"NullWave couldn't reach your saved key. Unlock the system credential store "
 "and try again."
 msgstr ""
-"Spotifast не вдалося отримати збережений ключ. Розблокуйте системне сховище "
+"NullWave не вдалося отримати збережений ключ. Розблокуйте системне сховище "
 "облікових даних і спробуйте ще раз."
 
 #: src/soloist/mod.rs:92
 msgid ""
-"Spotifast couldn't download Soloist. Check your connection and try again."
+"NullWave couldn't download Soloist. Check your connection and try again."
 msgstr ""
-"Spotifast не вдалося завантажити Soloist. Перевірте з’єднання і спробуйте ще "
+"NullWave не вдалося завантажити Soloist. Перевірте з’єднання і спробуйте ще "
 "раз."
 
 #: src/soloist/mod.rs:96
@@ -3094,18 +3094,18 @@ msgid "Play here"
 msgstr "Відтворити тут"
 
 #: src/ui/dialogs.rs:48
-msgid "Register Spotifast with Spotify"
-msgstr "Зареєструвати Spotifast у Spotify"
+msgid "Register NullWave with Spotify"
+msgstr "Зареєструвати NullWave у Spotify"
 
 #: src/ui/dialogs.rs:50
 msgid ""
-"You're on the shared sign-in Spotifast used before. Spotifast no longer "
-"offers it, and Spotify can stop accepting it at any time. Register Spotifast "
+"You're on the shared sign-in NullWave used before. NullWave no longer "
+"offers it, and Spotify can stop accepting it at any time. Register NullWave "
 "so nothing stops your music. It takes about two minutes."
 msgstr ""
-"Ви використовуєте спільний вхід, який Spotifast використовував раніше. "
-"Spotifast його більше не пропонує, а Spotify може будь-коли перестати його "
-"приймати. Зареєструйте Spotifast, щоб ніщо не зупинило вашу музику. Це займе "
+"Ви використовуєте спільний вхід, який NullWave використовував раніше. "
+"NullWave його більше не пропонує, а Spotify може будь-коли перестати його "
+"приймати. Зареєструйте NullWave, щоб ніщо не зупинило вашу музику. Це займе "
 "близько двох хвилин."
 
 #: src/ui/dialogs.rs:68
@@ -3152,10 +3152,10 @@ msgstr "Цей обліковий запис не може відтворюва�
 #: src/ui/dialogs.rs:212
 msgid ""
 "Playback needs Spotify Premium. Free accounts can browse and search, but "
-"cannot play music through Spotifast."
+"cannot play music through NullWave."
 msgstr ""
 "Для відтворення потрібен Spotify Premium. Безкоштовні облікові записи можуть "
-"переглядати й шукати, але не можуть відтворювати музику через Spotifast."
+"переглядати й шукати, але не можуть відтворювати музику через NullWave."
 
 #: src/ui/dialogs.rs:221
 msgid "OK"
@@ -3527,8 +3527,8 @@ msgstr ""
 
 #: src/ui/login.rs:156
 #, rust-format
-msgid "Spotifast {version} • not affiliated with Spotify"
-msgstr "Spotifast {version} • не пов’язано зі Spotify"
+msgid "NullWave {version} • not affiliated with Spotify"
+msgstr "NullWave {version} • не пов’язано зі Spotify"
 
 #: src/ui/login.rs:170
 msgid ""
@@ -3557,11 +3557,11 @@ msgstr ""
 
 #: src/ui/login.rs:182
 msgid ""
-"Spotify no longer accepts the shared sign-in Spotifast used before. Register "
-"Spotifast to keep listening."
+"Spotify no longer accepts the shared sign-in NullWave used before. Register "
+"NullWave to keep listening."
 msgstr ""
-"Spotify більше не приймає спільний вхід, який Spotifast використовував "
-"раніше. Зареєструйте Spotifast, щоб слухати далі."
+"Spotify більше не приймає спільний вхід, який NullWave використовував "
+"раніше. Зареєструйте NullWave, щоб слухати далі."
 
 #: src/ui/login.rs:219
 msgid "A native Spotify client."
@@ -3590,15 +3590,15 @@ msgstr "Увійти через Spotify"
 
 #: src/ui/login.rs:321
 msgid ""
-"Sign in through your browser. Spotifast never sees your password. Local "
+"Sign in through your browser. NullWave never sees your password. Local "
 "playback needs Spotify Premium."
 msgstr ""
-"Вхід виконується через браузер. Spotifast ніколи не бачить ваш пароль. Для "
+"Вхід виконується через браузер. NullWave ніколи не бачить ваш пароль. Для "
 "локального відтворення потрібен Spotify Premium."
 
 #: src/ui/login.rs:330
-msgid "How to register Spotifast"
-msgstr "Як зареєструвати Spotifast"
+msgid "How to register NullWave"
+msgstr "Як зареєструвати NullWave"
 
 #: src/ui/login.rs:354
 msgid "Proxy Settings"
@@ -3614,10 +3614,10 @@ msgstr ""
 
 #: src/ui/login.rs:464
 msgid ""
-"Spotify asks you to register Spotifast once, on an account with Premium. It "
+"Spotify asks you to register NullWave once, on an account with Premium. It "
 "takes about two minutes and gives you a Client ID."
 msgstr ""
-"Spotify просить один раз зареєструвати Spotifast в обліковому записі з "
+"Spotify просить один раз зареєструвати NullWave в обліковому записі з "
 "Premium. Це займе близько двох хвилин, і ви отримаєте Client ID."
 
 #: src/ui/login.rs:474
@@ -3649,11 +3649,11 @@ msgstr "Spotify повільно працює через спільний вхі
 
 #: src/ui/mod.rs:434
 msgid ""
-"Spotifast no longer offers the shared sign-in, and Spotify can stop "
-"accepting it at any time. Register Spotifast and you won't have to wait."
+"NullWave no longer offers the shared sign-in, and Spotify can stop "
+"accepting it at any time. Register NullWave and you won't have to wait."
 msgstr ""
-"Spotifast більше не пропонує спільний вхід, а Spotify може будь-коли "
-"перестати його приймати. Зареєструйте Spotifast, і чекати не доведеться."
+"NullWave більше не пропонує спільний вхід, а Spotify може будь-коли "
+"перестати його приймати. Зареєструйте NullWave, і чекати не доведеться."
 
 #. Translators: a button that opens a page explaining why
 #. the banner it sits in appeared.
@@ -3663,11 +3663,11 @@ msgstr "Чому?"
 
 #: src/ui/mod.rs:468
 msgid ""
-"Spotify refused the key that unlocks the audio. Spotifast can't fix that, "
+"Spotify refused the key that unlocks the audio. NullWave can't fix that, "
 "but it sometimes clears up on its own. You can still play on your phone or "
 "another Spotify device."
 msgstr ""
-"Spotify відмовив у ключі, який відмикає звук. Spotifast не може це "
+"Spotify відмовив у ключі, який відмикає звук. NullWave не може це "
 "виправити, але іноді це минає само. Ви й далі можете слухати на телефоні чи "
 "іншому пристрої Spotify."
 
@@ -3910,9 +3910,9 @@ msgstr "Що хочете послухати?"
 
 #: src/ui/topbar.rs:559
 msgid ""
-"Spotifast is offline. Reconnecting automatically when connection returns."
+"NullWave is offline. Reconnecting automatically when connection returns."
 msgstr ""
-"Spotifast не в мережі. Підключення відновиться автоматично, коли мережа "
+"NullWave не в мережі. Підключення відновиться автоматично, коли мережа "
 "стане доступною."
 
 #: src/ui/topbar.rs:587
@@ -3946,8 +3946,8 @@ msgid "Version {version} is available."
 msgstr "Доступна версія {version}."
 
 #: src/ui/update.rs:21
-msgid "Update Spotifast"
-msgstr "Оновити Spotifast"
+msgid "Update NullWave"
+msgstr "Оновити NullWave"
 
 #: src/ui/update.rs:53
 msgid "Close update"
@@ -3962,16 +3962,16 @@ msgid "Ready to install"
 msgstr "Готово до встановлення"
 
 #: src/ui/update.rs:118
-msgid "Music playing on this computer will stop when Spotifast restarts."
+msgid "Music playing on this computer will stop when NullWave restarts."
 msgstr ""
-"Музика, що відтворюється на цьому комп’ютері, зупиниться, коли Spotifast "
+"Музика, що відтворюється на цьому комп’ютері, зупиниться, коли NullWave "
 "перезапуститься."
 
 #: src/ui/update.rs:131
-msgid "If you don't restart now, it installs the next time Spotifast starts."
+msgid "If you don't restart now, it installs the next time NullWave starts."
 msgstr ""
 "Якщо не перезапустити зараз, оновлення встановиться під час наступного "
-"запуску Spotifast."
+"запуску NullWave."
 
 #: src/ui/update.rs:139
 msgid "Restart to update"
@@ -4015,19 +4015,19 @@ msgstr "Встановлено з AUR. Оновіть цією командою:
 #: src/ui/update.rs:291
 msgid ""
 "Installed from the Fedora COPR, which no longer gets new versions. Move to "
-"Spotifast's package repository with this command:"
+"NullWave's package repository with this command:"
 msgstr ""
 "Встановлено з Fedora COPR, куди нові версії більше не надходять. Перейдіть "
-"на репозиторій пакетів Spotifast цією командою:"
+"на репозиторій пакетів NullWave цією командою:"
 
 #. Translators: a command to copy follows.
 #: src/ui/update.rs:298
 msgid ""
-"Installed from a downloaded package. Add Spotifast's package repository, "
+"Installed from a downloaded package. Add NullWave's package repository, "
 "which updates it with the rest of your system, with this command:"
 msgstr ""
 "Встановлено із завантаженого пакета. Додайте цією командою репозиторій "
-"пакетів Spotifast, і він оновлюватиметься разом з рештою системи:"
+"пакетів NullWave, і він оновлюватиметься разом з рештою системи:"
 
 #. Translators: a command to copy follows.
 #: src/ui/update.rs:303
@@ -4347,8 +4347,8 @@ msgstr ""
 "вашого робочого середовища."
 
 #: src/window.rs:31
-msgid "Spotifast cannot open its window"
-msgstr "Spotifast не може відкрити своє вікно"
+msgid "NullWave cannot open its window"
+msgstr "NullWave не може відкрити своє вікно"
 
 #: src/window.rs:34
 msgid "Open page"
@@ -4356,11 +4356,11 @@ msgstr "Відкрити сторінку"
 
 #: src/window.rs:51
 msgid ""
-"On Windows on ARM, the OpenGL that Spotifast draws with comes from "
+"On Windows on ARM, the OpenGL that NullWave draws with comes from "
 "Microsoft's OpenCL, OpenGL & Vulkan Compatibility Pack. Open its Microsoft "
 "Store page to install or repair it?"
 msgstr ""
-"У Windows на ARM Spotifast використовує OpenGL із пакета Microsoft OpenCL, "
+"У Windows на ARM NullWave використовує OpenGL із пакета Microsoft OpenCL, "
 "OpenGL & Vulkan Compatibility Pack. Відкрити його сторінку в Microsoft "
 "Store, щоб установити або відновити пакет?"
 
@@ -4369,11 +4369,11 @@ msgstr ""
 #: src/window.rs:58
 #, rust-format
 msgid ""
-"Spotifast needs a graphics driver with OpenGL 2.0 or newer, and this PC or "
+"NullWave needs a graphics driver with OpenGL 2.0 or newer, and this PC or "
 "virtual machine does not provide one. Install the graphics driver, or turn "
 "on GPU acceleration for the virtual machine. Open {url} to read more?"
 msgstr ""
-"Spotifast потрібен графічний драйвер з OpenGL 2.0 або новішим, а цей "
+"NullWave потрібен графічний драйвер з OpenGL 2.0 або новішим, а цей "
 "комп’ютер чи ця віртуальна машина його не надає. Установіть графічний "
 "драйвер або увімкніть GPU-прискорення для віртуальної машини. Відкрити "
 "{url}, щоб дізнатися більше?"

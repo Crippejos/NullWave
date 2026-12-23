@@ -296,7 +296,7 @@ mod tests {
             }
             assert!(
                 parent.try_wait().unwrap().is_none(),
-                "the stand-in Spotifast exited before it started its child"
+                "the stand-in NullWave exited before it started its child"
             );
             assert!(Instant::now() < deadline, "the stand-in never started");
             std::thread::sleep(Duration::from_millis(20));

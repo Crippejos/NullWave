@@ -308,7 +308,7 @@ fn set_button_tint(button: &NSButton, tint: &NSColor) {
 
 fn attach_button_action(
     button: &NSButton,
-    target: &SpotifastNotchActionHandler,
+    target: &NullWaveNotchActionHandler,
     action: objc2::runtime::Sel,
     tint: &NSColor,
 ) {
@@ -390,10 +390,10 @@ fn update_repeat_button_ui(
 define_class!(
     #[unsafe(super(NSObject))]
     #[thread_kind = MainThreadOnly]
-    #[name = "SpotifastNotchActionHandler"]
-    pub struct SpotifastNotchActionHandler;
+    #[name = "NullWaveNotchActionHandler"]
+    pub struct NullWaveNotchActionHandler;
 
-    impl SpotifastNotchActionHandler {
+    impl NullWaveNotchActionHandler {
         #[unsafe(method(onPlayPause:))]
         fn on_play_pause(&self, _sender: &NSObject) {
             if let Ok(mut lock) = CONTROLLER.lock()
@@ -469,10 +469,10 @@ define_class!(
 define_class!(
     #[unsafe(super(NSView))]
     #[thread_kind = MainThreadOnly]
-    #[name = "SpotifastNotchView"]
-    pub struct SpotifastNotchView;
+    #[name = "NullWaveNotchView"]
+    pub struct NullWaveNotchView;
 
-    impl SpotifastNotchView {
+    impl NullWaveNotchView {
         #[unsafe(method(isFlipped))]
         fn is_flipped(&self) -> bool {
             true
@@ -498,10 +498,10 @@ define_class!(
 define_class!(
     #[unsafe(super(NSView))]
     #[thread_kind = MainThreadOnly]
-    #[name = "SpotifastCardView"]
-    pub struct SpotifastCardView;
+    #[name = "NullWaveCardView"]
+    pub struct NullWaveCardView;
 
-    impl SpotifastCardView {
+    impl NullWaveCardView {
         #[unsafe(method(isFlipped))]
         fn is_flipped(&self) -> bool {
             true
@@ -517,10 +517,10 @@ define_class!(
 define_class!(
     #[unsafe(super(NSView))]
     #[thread_kind = MainThreadOnly]
-    #[name = "SpotifastCanvasView"]
-    pub struct SpotifastCanvasView;
+    #[name = "NullWaveCanvasView"]
+    pub struct NullWaveCanvasView;
 
-    impl SpotifastCanvasView {
+    impl NullWaveCanvasView {
         #[unsafe(method(isFlipped))]
         fn is_flipped(&self) -> bool {
             true
@@ -552,10 +552,10 @@ struct NotchFrames {
 
 struct NotchController {
     window: Retained<NSWindow>,
-    _view: Retained<SpotifastNotchView>,
-    card_view: Retained<SpotifastCardView>,
+    _view: Retained<NullWaveNotchView>,
+    card_view: Retained<NullWaveCardView>,
     visual_effect: Retained<NSVisualEffectView>,
-    canvas_view: Retained<SpotifastCanvasView>,
+    canvas_view: Retained<NullWaveCanvasView>,
     title_field: Retained<NSTextField>,
     artist_field: Retained<NSTextField>,
     elapsed_field: Retained<NSTextField>,
@@ -569,7 +569,7 @@ struct NotchController {
     repeat_button: Retained<NSButton>,
     device_button: Retained<NSButton>,
     icons: NotchIcons,
-    _action_handler: Retained<SpotifastNotchActionHandler>,
+    _action_handler: Retained<NullWaveNotchActionHandler>,
     collapsed_frame: NSRect,
     expanded_frame: NSRect,
     collapsed_card_frame: NSRect,
@@ -680,7 +680,7 @@ fn compute_frames(mtm: MainThreadMarker) -> Option<NotchFrames> {
 }
 
 fn update_time_labels(
-    canvas_view: &SpotifastCanvasView,
+    canvas_view: &NullWaveCanvasView,
     elapsed_field: &NSTextField,
     duration_field: &NSTextField,
     position_ms: u32,
@@ -810,9 +810,9 @@ pub fn init() {
             | NSWindowCollectionBehavior::IgnoresCycle,
     );
 
-    let view: Retained<SpotifastNotchView> = unsafe {
+    let view: Retained<NullWaveNotchView> = unsafe {
         let view_frame = NSRect::new(NSPoint::ZERO, frames.collapsed_window.size);
-        objc2::msg_send![mtm.alloc::<SpotifastNotchView>(), initWithFrame: view_frame]
+        objc2::msg_send![mtm.alloc::<NullWaveNotchView>(), initWithFrame: view_frame]
     };
 
     let options = NSTrackingAreaOptions::MouseEnteredAndExited
@@ -830,16 +830,16 @@ pub fn init() {
     view.addTrackingArea(&tracking_area);
     window.setContentView(Some(&view));
 
-    let action_handler: Retained<SpotifastNotchActionHandler> =
-        unsafe { objc2::msg_send![mtm.alloc::<SpotifastNotchActionHandler>(), init] };
+    let action_handler: Retained<NullWaveNotchActionHandler> =
+        unsafe { objc2::msg_send![mtm.alloc::<NullWaveNotchActionHandler>(), init] };
 
     let card_w = frames.expanded_card.size.width;
     let card_h = 148.0;
     let card_bounds = NSRect::new(NSPoint::new(0.0, 0.0), NSSize::new(card_w, card_h));
 
     // Outer container view for the card
-    let card_view: Retained<SpotifastCardView> = unsafe {
-        objc2::msg_send![mtm.alloc::<SpotifastCardView>(), initWithFrame: frames.collapsed_card]
+    let card_view: Retained<NullWaveCardView> = unsafe {
+        objc2::msg_send![mtm.alloc::<NullWaveCardView>(), initWithFrame: frames.collapsed_card]
     };
     card_view.setWantsLayer(true);
     card_view.setAlphaValue(0.0); // Starts hidden with smooth fade-in
@@ -857,8 +857,8 @@ pub fn init() {
     card_view.addSubview(&visual_effect);
 
     // 2. Custom Canvas View: Drawn on top of visual effect (seek bar, waveform, outline)
-    let canvas_view: Retained<SpotifastCanvasView> =
-        unsafe { objc2::msg_send![mtm.alloc::<SpotifastCanvasView>(), initWithFrame: card_bounds] };
+    let canvas_view: Retained<NullWaveCanvasView> =
+        unsafe { objc2::msg_send![mtm.alloc::<NullWaveCanvasView>(), initWithFrame: card_bounds] };
     canvas_view.setWantsLayer(true);
     // Mark the canvas with an accessible slider role so VoiceOver announces the progress
     // bar as "Playback Position, slider" and offers arrow-key seek to keyboard users.
@@ -1236,7 +1236,7 @@ fn handle_mouse_exited() {
     }
 }
 
-fn handle_canvas_mouse_down(view: &SpotifastCanvasView, event: &NSEvent) {
+fn handle_canvas_mouse_down(view: &NullWaveCanvasView, event: &NSEvent) {
     let location = event.locationInWindow();
     let local: NSPoint =
         unsafe { objc2::msg_send![view, convertPoint: location, fromView: None::<&NSView>] };
@@ -1281,7 +1281,7 @@ fn handle_canvas_mouse_down(view: &SpotifastCanvasView, event: &NSEvent) {
     push_command(NotchCommand::ShowWindow);
 }
 
-fn handle_canvas_mouse_dragged(view: &SpotifastCanvasView, event: &NSEvent) {
+fn handle_canvas_mouse_dragged(view: &NullWaveCanvasView, event: &NSEvent) {
     let location = event.locationInWindow();
     let local: NSPoint =
         unsafe { objc2::msg_send![view, convertPoint: location, fromView: None::<&NSView>] };
@@ -1317,7 +1317,7 @@ fn handle_canvas_mouse_dragged(view: &SpotifastCanvasView, event: &NSEvent) {
     }
 }
 
-fn handle_draw_canvas(_view: &SpotifastCanvasView, _dirty: NSRect) {
+fn handle_draw_canvas(_view: &NullWaveCanvasView, _dirty: NSRect) {
     let Ok(lock) = CONTROLLER.lock() else {
         return;
     };
@@ -1589,7 +1589,7 @@ pub fn sync_state(enabled: bool, is_background: bool, track: Option<&NotchTrackI
 
         if let Some(t) = track {
             let title = if t.title.trim().is_empty() {
-                "Spotifast"
+                "NullWave"
             } else {
                 &t.title
             };
@@ -1618,7 +1618,7 @@ pub fn sync_state(enabled: bool, is_background: bool, track: Option<&NotchTrackI
             update_artwork_path(ctrl, t.art_path.clone());
         } else {
             ctrl.title_field
-                .setStringValue(&NSString::from_str("Spotifast"));
+                .setStringValue(&NSString::from_str("NullWave"));
             ctrl.artist_field
                 .setStringValue(&NSString::from_str("Nothing playing"));
             update_time_labels(

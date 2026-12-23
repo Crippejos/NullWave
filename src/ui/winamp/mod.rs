@@ -1347,7 +1347,7 @@ pub fn marquee_text(
         return notice.to_string();
     }
     let Some(now) = now else {
-        return "Spotifast".to_string();
+        return "NullWave".to_string();
     };
     if let Some(fraction) = seek_preview
         && now.duration_ms > 0
@@ -1852,7 +1852,7 @@ mod tests {
         );
         assert_eq!(
             marquee_text(Locale::English, None, None, None, None, None),
-            "Spotifast"
+            "NullWave"
         );
         let untitled = now("Episode 12", "", 0);
         assert_eq!(
@@ -1925,6 +1925,10 @@ mod tests {
     fn the_first_size_is_a_whole_multiple_of_the_skin() {
         let skin = Skin::builtin();
         let mut settings = crate::settings::Settings::default();
+        // NullWave opens with the equalizer and playlist showing.
+        assert_eq!(initial_size(&settings, &skin), vec2(550.0, 812.0));
+        settings.eq_open = false;
+        settings.playlist_open = false;
         assert_eq!(initial_size(&settings, &skin), vec2(550.0, 232.0));
         settings.skin_scale = Some(1);
         assert_eq!(initial_size(&settings, &skin), vec2(275.0, 116.0));
