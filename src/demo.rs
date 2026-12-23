@@ -302,6 +302,33 @@ fn page<T>(items: Vec<T>) -> ApiPage<T> {
     }
 }
 
+/// Music files for the mini player's own player.
+#[cfg(feature = "demo")]
+fn demo_files() -> Vec<std::sync::Arc<crate::deck::Song>> {
+    [
+        ("Ida Rask", "Copper Sun", 227),
+        ("Ida Rask", "Last Tram Home", 268),
+        ("Modemkid", "Dial-Up Heart", 213),
+        ("Pell & Moa", "Night Bus 76", 201),
+        ("Södra Station", "Kaffe, tack", 178),
+        ("Södra Station", "Vinterdäck", 286),
+        ("The Low Tides", "Glass Harbour", 302),
+    ]
+    .iter()
+    .map(|(artist, title, seconds)| {
+        std::sync::Arc::new(crate::deck::Song {
+            path: format!("/Users/you/Music/{title}.flac").into(),
+            title: (*title).into(),
+            artist: (*artist).into(),
+            duration_ms: seconds * 1000,
+            kbps: 912,
+            hz: 44_100,
+            ..Default::default()
+        })
+    })
+    .collect()
+}
+
 #[cfg(feature = "demo")]
 const DEMO_LOCAL_FOUND: &str = "spotify:local:Demo+Artist:Home+Recordings:Kitchen+Demo:184";
 #[cfg(feature = "demo")]
@@ -1790,26 +1817,23 @@ pub fn apply_flags(app: &mut App, page: Option<&str>, show: Option<&str>) {
                 app.actions.push(Action::Next);
             }
             // Use the built-in skin for deterministic screenshots.
+            "winamp-files" => {
+                app.settings.winamp_window = true;
+                app.settings.skin = None;
+                app.settings.skin_scale = Some(2);
+                app.deck.play_silently(demo_files(), 1, 83_000);
+            }
             "winamp-search" | "winamp-folder" => {
                 app.settings.winamp_window = true;
                 app.settings.skin = None;
                 app.settings.skin_scale = Some(2);
-                app.settings.local_files_folder = Some("/home/you/Music".into());
-                app.folder_songs = [
-                    "Ida+Rask:Hem:Copper+Sun:227",
-                    "Ida+Rask:Hem:Last+Tram+Home:268",
-                    "Modemkid:56k:Dial-Up+Heart:213",
-                    "Pell+%26+Moa:Nattbuss:Night+Bus+76:201",
-                    "S%C3%B6dra+Station:Vinter:Kaffe%2C+tack:178",
-                    "S%C3%B6dra+Station:Vinter:Vinterd%C3%A4ck:286",
-                ]
-                .iter()
-                .filter_map(|rest| {
-                    crate::session_reads::local_item(&format!("spotify:local:{rest}"))
-                })
-                .collect();
-                app.local_files = Some(("/home/you/Music".into(), Default::default()));
-                app.folder_unplayable = 3;
+                app.settings.music_folders = vec!["/Users/you/Music".into(), "/Volumes/PC".into()];
+                app.deck.library = crate::deck::Library {
+                    songs: std::sync::Arc::new(demo_files()),
+                    missing: vec!["/Volumes/PC".into()],
+                    unplayable: 0,
+                    reading: None,
+                };
                 app.winamp.finding = true;
                 if surface == "winamp-folder" {
                     app.search.query.clear();

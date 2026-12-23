@@ -873,10 +873,12 @@ pub struct App {
     intent_track: Option<TrackIntent>,
     /// The row the current song was started from, while it still plays.
     played_row: Option<PlayedRow>,
-    /// The local files folder's songs in order, for the mini player's list.
-    pub folder_songs: Vec<PlayableItem>,
-    /// Audio files in the folder that cannot play.
-    pub folder_unplayable: usize,
+    /// NullWave's own player for music files, which needs no Spotify.
+    pub deck: crate::deck::Deck,
+    /// The volume before the mute button, for music files.
+    deck_unmuted: Option<u8>,
+    /// The next TogglePlay pauses Spotify rather than the file taking over.
+    apply_spotify_pause: bool,
     /// The songs found in the local files folder, as the `spotify:local:`
     /// URIs a playlist lists them by; `None` until the folder is read.
     pub local_files: Option<(
@@ -1274,6 +1276,14 @@ impl App {
         } else {
             applied_proxy
         };
+        let mut deck = crate::deck::Deck::new(
+            waker.clone(),
+            std::sync::Arc::clone(&tap),
+            eq.clone(),
+            dirs.state.join("music.json"),
+        );
+        deck.set_volume(volume_to_percent(settings.volume));
+        deck.set_folders(settings.music_folders.iter().map(Into::into).collect());
         let session = SessionState::load(&dirs.session_file());
         backend
             .soloist_output_volume
@@ -1587,8 +1597,9 @@ impl App {
             intent_track: None,
             played_row: None,
             local_files: None,
-            folder_songs: Vec::new(),
-            folder_unplayable: 0,
+            deck,
+            deck_unmuted: None,
+            apply_spotify_pause: false,
             shuffle_wanted: session.shuffle_on,
             repeat_wanted: RepeatMode::from_api(&session.repeat),
             shuffle_set_at: None,
@@ -2490,18 +2501,18 @@ impl App {
         if let Some(now) = &self.frame_now {
             return Some(now.clone());
         }
-        self.requested_track_preview()
+        self.deck_now()
+            .or_else(|| self.requested_track_preview())
             .or_else(|| self.now_playing_live())
             .or_else(|| self.resume_preview())
-            .map(|now| self.with_song_title(now))
     }
 
     fn refresh_frame_now(&mut self) {
         self.frame_now = self
-            .requested_track_preview()
+            .deck_now()
+            .or_else(|| self.requested_track_preview())
             .or_else(|| self.now_playing_live())
-            .or_else(|| self.resume_preview())
-            .map(|now| self.with_song_title(now));
+            .or_else(|| self.resume_preview());
     }
 
     /// Keep the player bar on the same requested song as the playlist marker
@@ -3124,23 +3135,15 @@ impl App {
                 }
                 Event::LocalFilesFolderChosen(Some(folder)) => {
                     self.set_local_files_folder(Some(folder));
-                    if self.settings.winamp_window {
-                        self.show_folder_songs();
-                    }
                 }
                 Event::LocalFilesFolderChosen(None) => {}
                 Event::LocalFiles { folder, uris } => {
                     // A scan of a folder since replaced says nothing now.
                     if self.settings.local_files_folder().as_ref() == Some(&folder) {
-                        self.folder_songs = folder_songs(&uris);
                         self.local_files = Some((folder, uris));
                     }
                 }
-                Event::UnplayableFiles { folder, count } => {
-                    if self.settings.local_files_folder().as_ref() == Some(&folder) {
-                        self.folder_unplayable = count;
-                    }
-                }
+                Event::MusicFoldersChosen(folders) => self.add_music_folders(folders),
                 Event::PlaylistCoverChosen {
                     id,
                     request,
@@ -7957,12 +7960,18 @@ impl App {
 
     /// Whether the active local queue has rows that can be cleared.
     pub fn can_clear_queue(&self) -> bool {
+        if self.deck.active() {
+            return self.deck.upcoming().next().is_some();
+        }
         self.queue_locally_reorderable() && self.queued_rows_len() > 0
     }
 
     /// Whether the queue row at `index` is one of the manually queued
     /// songs the active local queue lets the user take out.
     pub fn can_remove_from_queue(&self, index: usize) -> bool {
+        if self.deck.active() {
+            return true;
+        }
         self.queue_locally_reorderable() && index < self.queued_rows_len()
     }
 
@@ -12782,8 +12791,6 @@ impl App {
             .as_ref()
             .map(|folder| folder.to_string_lossy().into_owned());
         self.local_files = None;
-        self.folder_songs.clear();
-        self.folder_unplayable = 0;
         if let Some(folder) = folder {
             self.backend.send(Command::ScanLocalFiles(folder));
         }
@@ -12791,10 +12798,239 @@ impl App {
     }
 
     /// Opens the mini player's search with nothing typed, which lists the
-    /// songs of the local files folder.
-    pub(crate) fn show_folder_songs(&mut self) {
+    /// music files.
+    pub(crate) fn show_music(&mut self) {
         self.close_finder();
         self.open_finder();
+    }
+
+    /// Adds folders to NullWave's own player and shows what they hold.
+    pub(crate) fn add_music_folders(&mut self, folders: Vec<std::path::PathBuf>) {
+        let mut added = false;
+        for folder in folders {
+            let folder = folder.to_string_lossy().into_owned();
+            if !self.settings.music_folders.contains(&folder) {
+                self.settings.music_folders.push(folder);
+                added = true;
+            }
+        }
+        if added {
+            self.read_music_folders();
+        } else {
+            self.deck.refresh();
+        }
+        if self.settings.winamp_window {
+            self.show_music();
+        }
+    }
+
+    fn read_music_folders(&mut self) {
+        self.settings_dirty = true;
+        let folders = self.settings.music_folders.iter().map(Into::into);
+        self.deck.set_folders(folders.collect());
+    }
+
+    /// Plays music files, and lets Spotify rest.
+    pub(crate) fn play_files(
+        &mut self,
+        songs: Vec<std::sync::Arc<crate::deck::Song>>,
+        index: usize,
+    ) {
+        if !self.deck.active() && self.now_playing_live().is_some_and(|now| now.playing) {
+            self.frame_now = None;
+            self.actions.push(Action::TogglePlay);
+            self.apply_spotify_pause = true;
+        }
+        self.deck
+            .set_volume(volume_to_percent(self.settings.volume));
+        self.deck.play(songs, index, deck_output(&self.settings));
+        self.refresh_frame_now();
+    }
+
+    fn poll_deck(&mut self) {
+        for happened in self.deck.poll(deck_output(&self.settings)) {
+            match happened {
+                crate::deck::Happened::Opened(songs) => self.play_files(songs, 0),
+                crate::deck::Happened::Failed(error) => {
+                    let message = gettext(self.locale, "Could not play {song}");
+                    self.toast(message.replace("{song}", &error));
+                }
+                crate::deck::Happened::Library | crate::deck::Happened::Next => {}
+            }
+        }
+    }
+
+    /// The music file that is on, as the interface shows a song.
+    fn deck_now(&self) -> Option<NowPlaying> {
+        let song = self.deck.current()?;
+        let art = crate::local_tags::art_url(&song.path);
+        let art = (!self.backend.art().is_coverless(&art)).then_some(art);
+        Some(NowPlaying {
+            local: true,
+            device_name: None,
+            device_kind: None,
+            uri: song.uri(),
+            id: None,
+            title: song.title.clone(),
+            artists: (!song.artist.is_empty())
+                .then(|| ArtistRef {
+                    name: song.artist.clone(),
+                    ..ArtistRef::default()
+                })
+                .into_iter()
+                .collect(),
+            subtitle: song.artist.clone(),
+            album_name: song.album.clone(),
+            album_id: None,
+            show_id: None,
+            art_url: art.clone(),
+            art_small: art,
+            duration_ms: song.duration_ms,
+            position_ms: self.deck.position_ms(),
+            playing: self.deck.playing,
+            loading: false,
+            shuffle: self.deck.shuffle,
+            repeat: self.deck.repeat,
+            volume_percent: volume_to_percent(self.settings.volume),
+            can_control: true,
+            can_set_volume: true,
+            is_episode: false,
+            resuming: false,
+        })
+    }
+
+    fn set_deck_volume(&mut self, percent: u8) {
+        let percent = percent.min(100);
+        self.settings.volume = percent_to_volume(percent);
+        self.settings_dirty = true;
+        self.deck.set_volume(percent);
+    }
+
+    /// Whether `action` is about music files, and done with it. Everything
+    /// that starts a song from Spotify stops the file that is on.
+    fn deck_action(&mut self, action: &Action) -> bool {
+        // The pause sent to Spotify as a file takes over.
+        if matches!(action, Action::TogglePlay) && std::mem::take(&mut self.apply_spotify_pause) {
+            return false;
+        }
+        match action {
+            Action::PlayUris { uris, index }
+                if uris
+                    .get(*index as usize)
+                    .is_some_and(|uri| crate::deck::is_file_uri(uri)) =>
+            {
+                let songs = uris.iter().filter_map(|uri| self.deck.song(uri)).collect();
+                self.play_files(songs, *index as usize);
+                return true;
+            }
+            Action::ChooseMusicFolders => {
+                self.backend.choose_music_folders();
+                return true;
+            }
+            Action::ForgetMusicFolder(folder) => {
+                self.settings.music_folders.retain(|held| held != folder);
+                self.read_music_folders();
+                return true;
+            }
+            // Play with nothing on and no Spotify starts the music files.
+            Action::TogglePlay
+                if !self.deck.active()
+                    && self.now_playing().is_none()
+                    && !self.deck.library.songs.is_empty() =>
+            {
+                let songs = self.deck.library.songs.to_vec();
+                self.play_files(songs, 0);
+                return true;
+            }
+            _ => {}
+        }
+        // Signed out, the volume is the music files' before one plays.
+        let volume = matches!(
+            action,
+            Action::SetVolume(_)
+                | Action::PreviewVolume(_)
+                | Action::VolumeBy(_)
+                | Action::ToggleMute
+        );
+        if !self.deck.active() && !(volume && !self.is_connected()) {
+            return false;
+        }
+        let output = deck_output(&self.settings);
+        match action {
+            Action::PlayFromRow {
+                context: RowContext::Queue,
+                index,
+                ..
+            } => self.deck.jump(*index as usize, output),
+            Action::PlayContext { .. }
+            | Action::PlaySearchMatch { .. }
+            | Action::PlayEpisode { .. }
+            | Action::PlayUris { .. }
+            | Action::PlayFromRow { .. }
+            | Action::ShufflePlay(_)
+            | Action::Transfer(_) => {
+                self.deck.stop();
+                self.refresh_frame_now();
+                return false;
+            }
+            Action::TogglePlay => self.deck.toggle(output),
+            Action::Next => self.deck.next(output),
+            Action::Previous => self.deck.previous(output),
+            Action::Seek(position) => self.deck.seek(*position, output),
+            Action::SeekBy(by) => {
+                let length = self.deck.current().map_or(0, |song| song.duration_ms);
+                let to = (i64::from(self.deck.position_ms()) + by).clamp(0, i64::from(length));
+                self.deck.seek(to as u32, output);
+            }
+            Action::SetVolume(percent) | Action::PreviewVolume(percent) => {
+                self.deck_unmuted = None;
+                self.set_deck_volume(*percent);
+            }
+            Action::VolumeBy(by) => {
+                self.deck_unmuted = None;
+                let volume = i16::from(volume_to_percent(self.settings.volume)) + i16::from(*by);
+                self.set_deck_volume(volume.clamp(0, 100) as u8);
+            }
+            Action::ToggleMute => match self.deck_unmuted.take() {
+                Some(volume) => self.set_deck_volume(volume),
+                None => {
+                    self.deck_unmuted = Some(volume_to_percent(self.settings.volume));
+                    self.set_deck_volume(0);
+                }
+            },
+            Action::ToggleShuffle => self.deck.set_shuffle(!self.deck.shuffle),
+            Action::SetShuffle(shuffle) => self.deck.set_shuffle(*shuffle),
+            Action::SetRepeat(mode) => self.deck.repeat = *mode,
+            Action::CycleRepeat => {
+                self.deck.repeat = match self.deck.repeat {
+                    RepeatMode::Off => RepeatMode::Context,
+                    RepeatMode::Context => RepeatMode::Track,
+                    RepeatMode::Track => RepeatMode::Off,
+                }
+            }
+            Action::AddToQueue { uri, .. } if crate::deck::is_file_uri(uri) => {
+                if let Some(song) = self.deck.song(uri) {
+                    self.deck.queue(song);
+                }
+            }
+            Action::QueueMany { songs }
+                if songs.iter().all(|(uri, _)| crate::deck::is_file_uri(uri)) =>
+            {
+                for (uri, _) in songs {
+                    if let Some(song) = self.deck.song(uri) {
+                        self.deck.queue(song);
+                    }
+                }
+            }
+            Action::RemoveFromQueue { rows } => {
+                let places: Vec<usize> = rows.iter().map(|(place, _)| *place).collect();
+                self.deck.remove(&places);
+            }
+            Action::ClearQueue => self.deck.clear_upcoming(),
+            _ => return false,
+        }
+        self.refresh_frame_now();
+        true
     }
 
     /// Opens the search at the top of the mini player's list.
@@ -12805,6 +13041,7 @@ impl App {
         self.winamp.finding = true;
         self.winamp.finder_focus = true;
         self.winamp.reset_playlist_view();
+        self.deck.refresh();
     }
 
     /// Back from the mini player's search to the queue.
@@ -12815,26 +13052,10 @@ impl App {
         if !self.search.query.is_empty() {
             self.search.query.clear();
             self.search.edit_run += 1;
-            self.search.typed_at = Some(Instant::now());
+            if self.is_connected() {
+                self.search.typed_at = Some(Instant::now());
+            }
         }
-    }
-
-    /// The title to show for a song: a local file without one goes by its
-    /// file name.
-    pub fn song_title(&self, uri: &str, title: &str) -> String {
-        if title.is_empty()
-            && let Some(name) = self.local_file(uri).and_then(std::path::Path::file_stem)
-        {
-            return name.to_string_lossy().into_owned();
-        }
-        title.to_string()
-    }
-
-    fn with_song_title(&self, mut now: NowPlaying) -> NowPlaying {
-        if now.title.is_empty() {
-            now.title = self.song_title(&now.uri, &now.title);
-        }
-        now
     }
 
     /// Whether the song at `uri` can be queued. Spotify's queue refuses a
@@ -12842,6 +13063,10 @@ impl App {
     /// active player, which plays it from the local files folder, and only
     /// when the folder holds it (#1002).
     pub fn can_queue(&self, uri: &str) -> bool {
+        // A list is either music files or Spotify's songs, not both.
+        if self.deck.active() || crate::deck::is_file_uri(uri) {
+            return self.deck.active() && crate::deck::is_file_uri(uri);
+        }
         !uri.starts_with(LOCAL_URI_PREFIX)
             || (self.queue_locally_reorderable()
                 && self
@@ -13246,7 +13471,7 @@ impl App {
 
     // ---- actions -----------------------------------------------------------------
 
-    fn apply_actions(&mut self, ctx: &egui::Context) {
+    pub(crate) fn apply_actions(&mut self, ctx: &egui::Context) {
         for cover in self.uploaded_covers.values() {
             ctx.include_bytes(cover.cover.uri.clone(), cover.cover.jpeg.clone());
         }
@@ -13286,6 +13511,9 @@ impl App {
     /// Apply one queued UI action after drawing, updating optimistic local state
     /// and scheduling any backend work or preference persistence it requires.
     pub(crate) fn apply(&mut self, action: Action, ctx: &egui::Context) {
+        if self.deck_action(&action) {
+            return;
+        }
         // Covers buttons, row double-clicks, keyboard/media shortcuts and IPC
         // before any optimistic state or queued request can change.
         let held = self.soloist_recovering()
@@ -14908,6 +15136,8 @@ impl App {
                 }
             }
             Action::OpenSkinsFolder => self.open_folder(self.dirs.skins_dir()),
+            // Done in `deck_action`.
+            Action::ChooseMusicFolders | Action::ForgetMusicFolder(_) => {}
             Action::ChooseLocalFilesFolder => self.backend.choose_local_files_folder(),
             Action::ForgetLocalFilesFolder => self.set_local_files_folder(None),
             Action::OpenLocalFilesFolder => {
@@ -15347,6 +15577,7 @@ impl App {
         self.handle_control_commands();
         self.quit_when_asked(crate::terminate::requested());
         self.handle_events();
+        self.poll_deck();
         self.open_pending_link();
         self.handle_media_commands();
         self.sync_power(ctx);
@@ -15857,13 +16088,8 @@ impl App {
                 self.leave_lyrics_fullscreen(ctx);
             }
         }
-        // Switch to the main window when sign-in is required.
-        let needs_sign_in = !(self.is_connected() && self.user.is_some())
-            && !matches!(self.auth, AuthStatus::Connecting | AuthStatus::Starting)
-            && !(self.is_connected() && self.user.is_none());
-        if self.settings.winamp_window && needs_sign_in && !self.switch_intent {
-            self.actions.push(Action::ToggleWinampWindow);
-        }
+        // The mini player plays music files signed in or not; the big window
+        // asks for the sign-in.
         if self.lyrics_after_switch && !self.settings.winamp_window && !self.switch_intent {
             self.lyrics_after_switch = false;
             self.actions.push(Action::SetLyricsFullscreen(true));
@@ -15994,7 +16220,10 @@ impl App {
     fn save_session(&mut self) {
         self.session_dirty = false;
         self.last_session_save = Instant::now();
-        if let Some(now) = self.now_playing() {
+        // A music file is not something Spotify could resume.
+        if !self.deck.active()
+            && let Some(now) = self.now_playing()
+        {
             // A paused song from a sorted view has no context to report, but
             // its playlist is still what it plays from (#1013).
             let same_song = self.resume_track.as_deref() == Some(now.uri.as_str());
@@ -16277,34 +16506,6 @@ fn increase_playlist_total(playlist: &mut Playlist, added: u32) {
 
 const LOCAL_URI_PREFIX: &str = "spotify:local:";
 
-/// The local files folder's songs by artist, album and title. A file with no
-/// title goes by its name.
-fn folder_songs(
-    files: &std::collections::HashMap<String, std::path::PathBuf>,
-) -> Vec<PlayableItem> {
-    let mut songs: Vec<_> = files
-        .iter()
-        .filter_map(|(uri, path)| {
-            let mut item = crate::session_reads::local_item(uri)?;
-            if let PlayableItem::Track(track) = &mut item
-                && track.name.is_empty()
-            {
-                track.name = path.file_stem()?.to_string_lossy().into_owned();
-            }
-            let album = match &item {
-                PlayableItem::Track(track) => {
-                    track.album.as_ref().map(|album| album.name.to_lowercase())
-                }
-                _ => None,
-            };
-            let key = (item.subtitle().to_lowercase(), album, path.to_path_buf());
-            Some((key, item))
-        })
-        .collect();
-    songs.sort_by(|(a, _), (b, _)| a.cmp(b));
-    songs.into_iter().map(|(_, item)| item).collect()
-}
-
 /// Whether the local engine's own queue takes `uri`: a track, an episode or
 /// a local file, which librespot plays from the local files folder.
 fn engine_queues(uri: &str) -> bool {
@@ -16360,6 +16561,17 @@ pub fn engine_config(
         audio_cache_limit: Some(settings.audio_cache_mb.max(64) * 1024 * 1024),
         proxy,
         local_files: settings.local_files_folder(),
+    }
+}
+
+/// Where music files sound, as the settings have it.
+fn deck_output(settings: &Settings) -> crate::deck::Output {
+    crate::deck::Output {
+        device: settings
+            .audio_device
+            .clone()
+            .filter(|device| !device.trim().is_empty()),
+        buffer_ms: settings.audio_buffer_ms,
     }
 }
 

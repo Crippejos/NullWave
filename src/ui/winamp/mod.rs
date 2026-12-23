@@ -459,16 +459,27 @@ pub fn show(app: &mut App, ui: &mut Ui) {
     for path in dropped_skins(&ctx) {
         app.actions.push(Action::InstallSkin(path));
     }
-    // A folder of music dropped on the player becomes the local files folder.
-    let folder = ctx.input(|input| {
+    // Folders dropped on the player join the music folders; files play.
+    let dropped: Vec<PathBuf> = ctx.input(|input| {
         let files = input.raw.dropped_files.iter();
-        files
-            .map(|file| file.path().to_path_buf())
-            .find(|path| path.is_dir())
+        files.map(|file| file.path().to_path_buf()).collect()
     });
-    if let Some(folder) = folder {
-        app.set_local_files_folder(Some(folder));
-        app.show_folder_songs();
+    if !dropped.is_empty() {
+        let folders: Vec<_> = dropped
+            .iter()
+            .filter(|path| path.is_dir())
+            .cloned()
+            .collect();
+        if !folders.is_empty() {
+            app.add_music_folders(folders);
+        }
+        let files: Vec<_> = dropped
+            .into_iter()
+            .filter(|path| crate::deck::is_playable(path))
+            .collect();
+        if !files.is_empty() {
+            app.deck.open_files(files);
+        }
     }
     // Winamp's key for jumping to a song.
     if !ctx.text_edit_focused()
@@ -1507,6 +1518,12 @@ fn rates(app: &App, view: &mut View, now: Option<&NowPlaying>) {
     let Some(now) = now.filter(|now| !stopped(Some(now))) else {
         return;
     };
+    // A music file's own rates; three digits are all the display holds.
+    if let Some(song) = app.deck.current() {
+        view.text(&format!("{:>3}", song.kbps.min(999)), layout::KBPS);
+        view.text(&format!("{:>2}", (song.hz / 1000).min(99)), layout::KHZ);
+        return;
+    }
     if now.local {
         view.text(&format!("{:>3}", app.settings.bitrate), layout::KBPS);
     }
@@ -1515,9 +1532,13 @@ fn rates(app: &App, view: &mut View, now: Option<&NowPlaying>) {
 
 fn sliders(app: &mut App, view: &mut View, now: Option<&NowPlaying>) {
     // Volume: the track is drawn at the level, the thumb rides on it.
-    let volume = now
-        .map(|now| now.volume_percent)
-        .unwrap_or_else(|| crate::app::volume_to_percent(app.local.volume));
+    let volume = now.map(|now| now.volume_percent).unwrap_or_else(|| {
+        crate::app::volume_to_percent(if app.is_connected() {
+            app.local.volume
+        } else {
+            app.settings.volume
+        })
+    });
     let (response, event) = view.slider(layout::VOLUME, "volume", 14);
     let notches = wheel_notches(view.ui, &response);
     if notches != 0 {

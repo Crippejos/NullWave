@@ -485,7 +485,12 @@ pub(crate) fn run() -> eframe::Result<()> {
         log::warn!("unable to set the Dock icon: {error}");
     }
     let mut settings = settings::Settings::load(&dirs.settings_file());
-    // Without a sign-in the app turns to the big window by itself.
+    // The folder chosen before NullWave had a player of its own.
+    if settings.music_folders.is_empty()
+        && let Some(folder) = settings.local_files_folder.take()
+    {
+        settings.music_folders.push(folder);
+    }
     if settings.start_in_mini_player {
         settings.winamp_window = true;
     }

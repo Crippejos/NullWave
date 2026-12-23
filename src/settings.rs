@@ -291,6 +291,8 @@ pub struct Settings {
     /// The folder, searched with its subfolders, that a playlist's
     /// `spotify:local:` songs play from; `None` plays none.
     pub local_files_folder: Option<String>,
+    /// Folders of music files NullWave plays by itself, without Spotify.
+    pub music_folders: Vec<String>,
     pub theme: ThemeChoice,
     /// The interface language; older files without it follow the system.
     pub language: LanguageChoice,
@@ -515,6 +517,7 @@ impl Default for Settings {
             gapless: true,
             audio_device: None,
             local_files_folder: None,
+            music_folders: Vec::new(),
             audio_buffer_ms: default_buffer_ms(),
             audio_cache: true,
             audio_cache_mb: 1024,

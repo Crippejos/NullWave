@@ -58,38 +58,6 @@ fn local_file_uris(
         .collect()
 }
 
-/// How many audio files under `folder` the player cannot play: formats it
-/// does not read, and files without any tags.
-fn unplayable_files(folder: &std::path::Path, playable: usize) -> usize {
-    fn count(folder: &std::path::Path) -> usize {
-        let Ok(entries) = std::fs::read_dir(folder) else {
-            return 0;
-        };
-        entries
-            .flatten()
-            .map(|entry| {
-                let path = entry.path();
-                // A link to a folder above would never end.
-                if entry.file_type().is_ok_and(|kind| kind.is_dir()) {
-                    return count(&path);
-                }
-                let audio = path
-                    .extension()
-                    .and_then(|extension| extension.to_str())
-                    .is_some_and(|extension| {
-                        [
-                            "mp3", "m4p", "flac", "m4a", "wav", "ogg", "opus", "aac", "aif",
-                            "aiff", "wma",
-                        ]
-                        .contains(&extension.to_ascii_lowercase().as_str())
-                    });
-                usize::from(audio)
-            })
-            .sum()
-    }
-    count(folder).saturating_sub(playable)
-}
-
 /// Newest episodes read from each saved podcast for Home's podcast shelf.
 const HOME_EPISODES_PER_SHOW: u32 = 5;
 pub const PLAYLIST_PAGE_SIZE: u32 = 50;
@@ -822,6 +790,11 @@ pub enum Command {
         selected:
             std::pin::Pin<Box<dyn std::future::Future<Output = Option<rfd::FileHandle>> + Send>>,
     },
+    ChooseMusicFolders {
+        selected: std::pin::Pin<
+            Box<dyn std::future::Future<Output = Option<Vec<rfd::FileHandle>>> + Send>,
+        >,
+    },
     ChooseLocalFilesFolder {
         selected:
             std::pin::Pin<Box<dyn std::future::Future<Output = Option<rfd::FileHandle>> + Send>>,
@@ -1080,11 +1053,8 @@ pub enum Event {
         folder: std::path::PathBuf,
         uris: Arc<std::collections::HashMap<String, std::path::PathBuf>>,
     },
-    /// How many audio files in the folder cannot play.
-    UnplayableFiles {
-        folder: std::path::PathBuf,
-        count: usize,
-    },
+    /// Folders chosen for NullWave's own player.
+    MusicFoldersChosen(Vec<std::path::PathBuf>),
     ProxyRestored {
         config: ProxyConfig,
         password: Option<crate::credentials::ProxyPassword>,
@@ -1511,6 +1481,18 @@ impl Backend {
     }
 
     /// Construct the folder dialog on the UI thread, like the cover's.
+    pub fn choose_music_folders(&self) {
+        if self.offline {
+            return;
+        }
+        let selected = rfd::AsyncFileDialog::new()
+            .set_title("Choose music folders")
+            .pick_folders();
+        self.send(Command::ChooseMusicFolders {
+            selected: Box::pin(selected),
+        });
+    }
+
     pub fn choose_local_files_folder(&self) {
         if self.offline {
             return;
@@ -2483,6 +2465,19 @@ impl Worker {
                         waker.wake();
                     });
                 }
+                Command::ChooseMusicFolders { selected } => {
+                    let events = self.events.clone();
+                    let waker = self.waker.clone();
+                    tokio::spawn(async move {
+                        let folders = selected.await.unwrap_or_default();
+                        let folders = folders
+                            .iter()
+                            .map(|folder| folder.path().to_path_buf())
+                            .collect();
+                        let _ = events.send(Event::MusicFoldersChosen(folders));
+                        waker.wake();
+                    });
+                }
                 Command::ChooseLocalFilesFolder { selected } => {
                     let events = self.events.clone();
                     let waker = self.waker.clone();
@@ -2502,21 +2497,11 @@ impl Worker {
                         else {
                             return;
                         };
-                        let playable = uris.len();
                         let _ = events.send(Event::LocalFiles {
-                            folder: folder.clone(),
+                            folder,
                             uris: Arc::new(uris),
                         });
                         waker.wake();
-                        let counted = folder.clone();
-                        if let Ok(count) = tokio::task::spawn_blocking(move || {
-                            unplayable_files(&counted, playable)
-                        })
-                        .await
-                        {
-                            let _ = events.send(Event::UnplayableFiles { folder, count });
-                            waker.wake();
-                        }
                     });
                 }
                 Command::ChoosePlaylistCover {
@@ -10235,18 +10220,6 @@ mod cover_routing_tests {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    /// Scans the real folder named by `NULLWAVE_SCAN`, by hand.
-    #[test]
-    #[ignore]
-    fn scan_a_real_folder() {
-        let folder = std::path::PathBuf::from(std::env::var("NULLWAVE_SCAN").unwrap());
-        let found = local_file_uris(&folder);
-        for (uri, path) in &found {
-            println!("{uri} <- {}", path.display());
-        }
-        println!("cannot play: {}", unplayable_files(&folder, found.len()));
-    }
 
     #[tokio::test]
     async fn soloist_without_a_playback_login_can_still_use_old_spotify_lyrics() {

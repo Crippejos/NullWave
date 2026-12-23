@@ -1466,6 +1466,9 @@ pub enum Action {
     OpenSkinsFolder,
     /// Pick the folder a playlist's local files play from.
     ChooseLocalFilesFolder,
+    /// Pick folders of music files for NullWave's own player.
+    ChooseMusicFolders,
+    ForgetMusicFolder(String),
     /// Stop playing local files.
     ForgetLocalFilesFolder,
     OpenLocalFilesFolder,

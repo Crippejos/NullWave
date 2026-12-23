@@ -83,6 +83,11 @@ pub(super) fn show(app: &mut App, view: &mut View, now: Option<&NowPlaying>, foc
 
     search_bar(app, view, height);
     let (mut rows, queue_uris) = rows(app, now);
+    // With nothing on and nothing queued, the music files are the list.
+    if rows.is_empty() && !app.winamp.finding {
+        app.winamp.finding = true;
+        app.winamp.reset_playlist_view();
+    }
     if app.winamp.finding {
         rows = found_rows(app, now);
         finder_keys(app, view, &rows);
@@ -358,7 +363,11 @@ fn search_bar(app: &mut App, view: &mut View, height: u32) {
     ));
     let font = egui::FontId::proportional((6.5 * unit).clamp(9.0, 26.0));
     let before = app.search.query.clone();
-    let hint = gettext(locale, "Search my folder and Spotify");
+    let hint = if app.is_connected() {
+        gettext(locale, "Search my music and Spotify")
+    } else {
+        gettext(locale, "Search my music")
+    };
     let response = view
         .ui
         .scope(|ui| {
@@ -393,7 +402,9 @@ fn search_bar(app: &mut App, view: &mut View, height: u32) {
         if app.search.query.is_empty() {
             app.actions.push(Action::EndSearchRun);
         }
-        app.search.typed_at = Some(std::time::Instant::now());
+        if app.is_connected() {
+            app.search.typed_at = Some(std::time::Instant::now());
+        }
         app.winamp.reset_playlist_view();
     }
     if close == Some(true) {
@@ -461,31 +472,16 @@ fn finder_keys(app: &mut App, view: &View, rows: &[Row]) {
     }
 }
 
-/// A song of the folder starts the folder's listed songs from there. One
+/// A music file starts the listed files from there, in NullWave's own player. One
 /// from Spotify plays on its own, and Spotify follows it with its like.
 fn play_found(app: &mut App, rows: &[Row], index: usize) {
     let row = &rows[index];
-    let local = |row: &&Row| !row.heading && row.uri.starts_with("spotify:local:");
+    let local = |row: &&Row| crate::deck::is_file_uri(&row.uri);
     if !local(&row) {
         app.actions.push(Action::PlayUris {
             uris: vec![row.uri.clone()],
             index: 0,
         });
-        return;
-    }
-    // Only this computer's own player reads the folder.
-    if app.settings.soloist_enabled {
-        app.toast(gettext(
-            app.locale,
-            "Folder songs need the built-in player. Turn off Soloist in Settings",
-        ));
-        return;
-    }
-    if matches!(app.target(), crate::app::Target::Remote(Some(_))) {
-        app.toast(gettext(
-            app.locale,
-            "Folder songs play on this computer. Choose it as the device first",
-        ));
         return;
     }
     let uris = rows
@@ -500,7 +496,7 @@ fn play_found(app: &mut App, rows: &[Row], index: usize) {
     });
 }
 
-/// The folder's songs that match what is typed, then Spotify's.
+/// The music files that match what is typed, then Spotify's songs.
 fn found_rows(app: &App, now: Option<&NowPlaying>) -> Vec<Row> {
     let locale = app.locale;
     let heading = |text: String| Row {
@@ -530,47 +526,62 @@ fn found_rows(app: &App, now: Option<&NowPlaying>) -> Vec<Row> {
     };
     let query = app.search.query.trim().to_lowercase();
     let mut rows = Vec::new();
-    let found: Vec<&PlayableItem> = app
-        .folder_songs
+    let library = &app.deck.library;
+    let found: Vec<_> = library
+        .songs
         .iter()
-        .filter(|item| {
-            let album = match item {
-                PlayableItem::Track(track) => {
-                    track.album.as_ref().map_or("", |album| album.name.as_str())
-                }
-                _ => "",
-            };
-            let text = format!("{} {} {album}", item.subtitle(), item.name()).to_lowercase();
-            query.split_whitespace().all(|word| text.contains(word))
-        })
+        .filter(|song| song.matches(&query))
         .collect();
-    let has_folder = app.settings.local_files_folder().is_some();
-    if !found.is_empty() || (query.is_empty() && has_folder) {
-        let mut text = if app.local_files.is_none() {
-            gettext(locale, "Reading your music folder…").into_owned()
-        } else {
-            format!("{} ({})", gettext(locale, "My folder"), found.len())
+    let has_folders = !app.settings.music_folders.is_empty();
+    if has_folders && (query.is_empty() || !found.is_empty()) {
+        let mut text = match library.reading {
+            Some(read) => {
+                gettext(locale, "Reading your music… {count}").replace("{count}", &read.to_string())
+            }
+            None => format!("{} ({})", gettext(locale, "My music"), found.len()),
         };
-        if query.is_empty() && app.folder_unplayable > 0 {
+        if query.is_empty() && library.unplayable > 0 && library.reading.is_none() {
             text += &gettext(locale, ", {count} files can't play")
-                .replace("{count}", &app.folder_unplayable.to_string());
+                .replace("{count}", &library.unplayable.to_string());
         }
         rows.push(heading(text));
-        rows.extend(
-            found
-                .iter()
-                .enumerate()
-                .map(|(index, item)| song(index + 1, item)),
-        );
+        if query.is_empty() {
+            rows.extend(library.missing.iter().map(|folder| {
+                heading(
+                    gettext(locale, "Not connected: {folder}")
+                        .replace("{folder}", &folder.display().to_string()),
+                )
+            }));
+        }
+        rows.extend(found.iter().enumerate().map(|(index, song)| Row {
+            uri: song.uri(),
+            label: label(index + 1, &song.artist, &song.title),
+            title: song.title.clone(),
+            duration_ms: song.duration_ms,
+            heading: false,
+            current: app.deck.current().is_some_and(|on| on.path == song.path),
+            queued: None,
+            album_id: None,
+            artist_id: None,
+        }));
     } else if query.is_empty() {
-        rows.push(heading(
-            gettext(locale, "Type to search Spotify.").into_owned(),
-        ));
-        rows.push(heading(
-            gettext(locale, "Drop a music folder here to add your own songs.").into_owned(),
-        ));
+        for line in [
+            "Drop a music folder here to play your songs,",
+            "or click ADD and choose Add music folder.",
+        ] {
+            rows.push(heading(gettext(locale, line).into_owned()));
+        }
     }
     if query.is_empty() {
+        return rows;
+    }
+    // Without a sign-in only the music files are searched.
+    if !app.is_connected() {
+        if found.is_empty() {
+            rows.push(heading(
+                gettext(locale, "Nothing found in your music.").into_owned(),
+            ));
+        }
         return rows;
     }
     // Results of an older query wait out of sight while a new one is typed.
@@ -621,6 +632,26 @@ fn ids(item: &PlayableItem) -> (Option<String>, Option<String>) {
 /// What is playing, then the queue, numbered the way Winamp numbered a
 /// playlist. The queue's URIs come along for playing from a row.
 fn rows(app: &App, now: Option<&NowPlaying>) -> (Vec<Row>, Vec<String>) {
+    if let Some(on) = app.deck.current() {
+        let row = |number: usize, song: &crate::deck::Song| Row {
+            uri: song.uri(),
+            label: label(number, &song.artist, &song.title),
+            title: song.title.clone(),
+            duration_ms: song.duration_ms,
+            heading: false,
+            current: number == 1,
+            queued: number.checked_sub(2),
+            album_id: None,
+            artist_id: None,
+        };
+        let songs = std::iter::once(on).chain(app.deck.upcoming());
+        let rows = songs
+            .enumerate()
+            .map(|(index, song)| row(index + 1, song))
+            .collect();
+        // Spotify cannot keep a playlist of files.
+        return (rows, Vec::new());
+    }
     let queue = app.queue.get();
     let mut rows = Vec::new();
     // The queue arrives over the Web API and lags a double-click by a
@@ -633,12 +664,8 @@ fn rows(app: &App, now: Option<&NowPlaying>) -> (Vec<Row>, Vec<String>) {
         let (album_id, artist_id) = ids(item);
         rows.push(Row {
             uri: item.uri().to_string(),
-            label: label(
-                1,
-                &item.subtitle(),
-                &app.song_title(item.uri(), item.name()),
-            ),
-            title: app.song_title(item.uri(), item.name()),
+            label: label(1, &item.subtitle(), item.name()),
+            title: item.name().to_string(),
             duration_ms: item.duration_ms(),
             heading: false,
             current: true,
@@ -670,12 +697,8 @@ fn rows(app: &App, now: Option<&NowPlaying>) -> (Vec<Row>, Vec<String>) {
         let (album_id, artist_id) = ids(item);
         rows.push(Row {
             uri: item.uri().to_string(),
-            label: label(
-                rows.len() + 1,
-                &item.subtitle(),
-                &app.song_title(item.uri(), item.name()),
-            ),
-            title: app.song_title(item.uri(), item.name()),
+            label: label(rows.len() + 1, &item.subtitle(), item.name()),
+            title: item.name().to_string(),
             duration_ms: item.duration_ms(),
             heading: false,
             current: false,
@@ -1065,21 +1088,28 @@ fn add_menu(app: &mut App, ui: &mut egui::Ui) {
     if ui.button(gettext(locale, "Search").as_ref()).clicked() {
         app.open_finder();
     }
-    if app.settings.local_files_folder().is_some() {
-        if ui.button(gettext(locale, "My folder").as_ref()).clicked() {
-            app.show_folder_songs();
-        }
-        if ui
-            .button(gettext(locale, "Change music folder").as_ref())
-            .clicked()
-        {
-            app.actions.push(Action::ChooseLocalFilesFolder);
-        }
-    } else if ui
+    if ui.button(gettext(locale, "My music").as_ref()).clicked() {
+        app.show_music();
+    }
+    if ui
         .button(gettext(locale, "Add music folder").as_ref())
         .clicked()
     {
-        app.actions.push(Action::ChooseLocalFilesFolder);
+        app.actions.push(Action::ChooseMusicFolders);
+    }
+    if !app.settings.music_folders.is_empty() {
+        ui.menu_button(gettext(locale, "Remove folder").as_ref(), |ui| {
+            for folder in &app.settings.music_folders {
+                let name = std::path::Path::new(folder).file_name().map_or_else(
+                    || folder.clone(),
+                    |name| name.to_string_lossy().into_owned(),
+                );
+                if ui.button(name).on_hover_text(folder).clicked() {
+                    app.actions.push(Action::ForgetMusicFolder(folder.clone()));
+                    ui.close();
+                }
+            }
+        });
     }
     if ui.button(gettext(locale, "Liked Songs").as_ref()).clicked() {
         app.actions.push(Action::Open(Page::LikedSongs));
@@ -1225,7 +1255,8 @@ fn list_menu(app: &mut App, ui: &mut egui::Ui, rows: &[Row], queue_uris: &[Strin
             },
         );
     });
-    let saveable = !queue_uris.is_empty() || rows.iter().any(|row| row.current);
+    let saveable =
+        !app.deck.active() && (!queue_uris.is_empty() || rows.iter().any(|row| row.current));
     if ui
         .add_enabled(
             saveable,
@@ -1273,12 +1304,12 @@ mod tests {
         assert_eq!(list_area(174), Area::new(12, 35, 243, 101));
     }
 
-    /// With nothing typed the list holds the folder; typing keeps its songs
-    /// that match and adds Spotify's, and a folder song starts the folder.
+    /// Signed out and without Spotify, the music files are listed, searched,
+    /// played, skipped, queued and turned down.
     #[test]
-    fn search_finds_folder_songs_and_spotify_songs() {
+    fn music_files_play_without_spotify() {
         let ctx = egui::Context::default();
-        let root = std::env::temp_dir().join(format!("nullwave-find-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("nullwave-files-{}", std::process::id()));
         let mut app = App::new(
             &crate::backend::Waker::default(),
             crate::paths::AppDirs {
@@ -1296,58 +1327,91 @@ mod tests {
         );
         app.backend.set_offline(true);
         app.settings.winamp_window = true;
-        let folder = std::path::PathBuf::from("/music");
-        app.settings.local_files_folder = Some("/music".into());
-        let uris = ["Zed:A:Last:10", "Abba:A:First+Song:20"]
-            .iter()
-            .map(|rest| format!("spotify:local:{rest}"))
-            .chain(["spotify:local::::30".to_string()])
-            .map(|uri| (uri, folder.join("My demo.mp3")))
-            .collect();
-        app.handle_backend_events(vec![
-            crate::backend::Event::LocalFiles {
-                folder: folder.clone(),
-                uris: std::sync::Arc::new(uris),
-            },
-            crate::backend::Event::UnplayableFiles { folder, count: 2 },
-        ]);
-        app.apply(Action::FocusSearch, &ctx);
-        assert!(app.winamp.finding);
-        app.search.query.clear();
-        let rows = found_rows(&app, None);
-        let labels: Vec<&str> = rows.iter().map(|row| row.label.as_str()).collect();
-        // A file without tags goes by its name.
+        assert!(!app.is_connected());
+        app.show_music();
+        assert!(found_rows(&app, None).iter().all(|row| row.heading));
+        app.add_music_folders(vec!["/music".into(), "/music".into()]);
+        assert_eq!(app.settings.music_folders, ["/music"]);
+        let song = |artist: &str, title: &str| {
+            std::sync::Arc::new(crate::deck::Song {
+                path: format!("/music/{title}.mp3").into(),
+                artist: artist.into(),
+                title: title.into(),
+                duration_ms: 60_000,
+                ..Default::default()
+            })
+        };
+        app.deck.library = crate::deck::Library {
+            songs: vec![
+                song("Abba", "One"),
+                song("Zed", "Two"),
+                song("Zed", "Three"),
+            ]
+            .into(),
+            missing: vec!["/pc".into()],
+            unplayable: 2,
+            reading: None,
+        };
+        let shown = |app: &App| -> Vec<String> {
+            let rows = found_rows(app, None);
+            rows.into_iter().map(|row| row.label).collect()
+        };
         assert_eq!(
-            labels,
+            shown(&app),
             [
-                "My folder (3), 2 files can't play",
-                "1. My demo",
-                "2. Abba - First Song",
-                "3. Zed - Last"
+                "My music (3), 2 files can't play",
+                "Not connected: /pc",
+                "1. Abba - One",
+                "2. Zed - Two",
+                "3. Zed - Three"
             ]
         );
-        app.local_ready = true;
-        app.remote = None;
-        app.selected_device = None;
-        app.actions.clear();
-        play_found(&mut app, &rows, 3);
-        assert!(
-            matches!(app.actions.as_slice(), [Action::PlayUris { uris, index: 2 }]
-                if uris.len() == 3 && uris[2] == "spotify:local:Zed:A:Last:10"),
-            "{:?}",
-            app.actions
-        );
-        // Words match in any order, across artist and title.
-        app.search.query = "song abba".into();
-        app.search.committed = "song abba".into();
-        app.search.catalogue_pending = false;
-        app.search.typed_at = None;
+        app.search.query = "zed".into();
         let rows = found_rows(&app, None);
-        assert_eq!(rows[1].label, "1. Abba - First Song");
-        assert!(rows[2].heading);
-        app.close_finder();
-        assert!(!app.winamp.finding && app.search.query.is_empty());
+        assert_eq!(rows.len(), 3);
+        play_found(&mut app, &rows, 2);
+        app.apply_actions(&ctx);
+        let on = |app: &App| app.now_playing().map(|now| (now.title, now.playing));
+        assert_eq!(on(&app), Some(("Three".into(), true)));
+        for (action, expected) in [
+            (Action::TogglePlay, ("Three", false)),
+            (Action::TogglePlay, ("Three", true)),
+            (Action::Next, ("Two", true)),
+        ] {
+            app.apply(action, &ctx);
+            assert_eq!(on(&app), Some((expected.0.into(), expected.1)));
+        }
+        let one = app.deck.library.songs[0].uri();
+        assert!(app.can_queue(&one) && !app.can_queue("spotify:track:x"));
+        app.apply(
+            Action::AddToQueue {
+                uri: one,
+                label: String::new(),
+            },
+            &ctx,
+        );
+        let now = app.now_playing();
+        let labels: Vec<_> = rows_of(&app, now.as_ref());
+        assert_eq!(labels, ["1. Zed - Two", "2. Abba - One", "3. Zed - Three"]);
+        app.apply(Action::SetVolume(40), &ctx);
+        app.apply(Action::ToggleMute, &ctx);
+        assert_eq!(app.now_playing().unwrap().volume_percent, 0);
+        app.apply(Action::ToggleMute, &ctx);
+        assert_eq!(app.now_playing().unwrap().volume_percent, 40);
+        // A song from Spotify takes over.
+        app.apply(
+            Action::PlayUris {
+                uris: vec!["spotify:track:x".into()],
+                index: 0,
+            },
+            &ctx,
+        );
+        assert!(!app.deck.active());
         app.backend.shutdown();
+    }
+
+    fn rows_of(app: &App, now: Option<&NowPlaying>) -> Vec<String> {
+        rows(app, now).0.into_iter().map(|row| row.label).collect()
     }
 
     /// A title that reads right to left goes against the right edge even

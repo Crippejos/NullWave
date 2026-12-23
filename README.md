@@ -1,7 +1,7 @@
 # NullWave
 
-A personal music player in the spirit of Winamp, for Mac. NullWave plays Spotify
-(Premium required) and local files, with a classic mini player, a ten-band
+A personal music player in the spirit of Winamp, for Mac. NullWave plays your
+music files and Spotify (Premium required), with a classic mini player, a ten-band
 equalizer, a playlist window and MilkDrop visuals.
 
 NullWave is a fork of [Spotifast](https://github.com/crmne/spotifast) by Carmine
@@ -12,9 +12,11 @@ Spotifast or Spotify AB. Spotifast's own README follows below.
 
 - NullWave name, icon, gunmetal and orange colours
 - The NullWave skin is built in and is the default mini player
-- Opens in the mini player, whose playlist has a search bar (press J) for songs
-  in your music folder and on Spotify
-- Drop a folder on the mini player, or use ADD, to play your own MP3 and FLAC
+- Plays your own music files by itself, without a Spotify account: MP3, FLAC,
+  M4A (AAC and Apple Lossless), WAV, AIFF and Ogg Vorbis, from any number of
+  folders, including external drives and shared folders on the network
+- Opens in the mini player, whose playlist has a search bar (press J) for your
+  music and, when signed in, Spotify. Drop folders or files on it, or use ADD
 - Its own settings, cache and sign-in, so it can sit beside Spotifast
 - Spotifast's updater is off, so it can never replace NullWave
 
